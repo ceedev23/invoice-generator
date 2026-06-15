@@ -1,0 +1,6 @@
+{
+  "name": "Invoice Generator",
+  "description": "A fully customizable, professional invoice creator. Real-time calculations, custom branding/logo, and instant high-fidelity PDF downloads.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

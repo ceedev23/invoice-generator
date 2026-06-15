@@ -1,0 +1,60 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Custom scrollbars for a cleaner UI */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.3);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(156, 163, 175, 0.5);
+}
+
+/* Page break and rendering rules for PDF creation */
+.print-container {
+  font-family: inherit;
+}
+
+.font-plus-jakarta {
+  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+}
+
+.font-playfair {
+  font-family: "Playfair Display", Georgia, serif;
+}
+
+.font-jetbrains {
+  font-family: "JetBrains Mono", monospace;
+}
+
+.font-inter {
+  font-family: "Inter", sans-serif;
+}
+
+/* Hide print controls or borders when generating PDF */
+.no-outline-inputs input,
+.no-outline-inputs textarea {
+  outline: none;
+  border-color: transparent;
+}
+
+.no-outline-inputs input:focus,
+.no-outline-inputs textarea:focus {
+  background-color: rgba(243, 244, 246, 0.5);
+}
+
