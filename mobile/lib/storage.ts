@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Invoice, SavedInvoiceListItem } from './types';
-import { createDefaultInvoice } from './utils';
+import { createBlankInvoice } from './utils';
 
 const DRAFT_KEY = 'invoice_current_draft';
 const LIST_KEY = 'invoice_saved_list';
@@ -11,10 +11,8 @@ export interface BusinessProfile {
   from: string;
 }
 
-const PLACEHOLDER_FROM = 'Your Company Name';
-
-function isPlaceholderFrom(from: string): boolean {
-  return !from || from.startsWith(PLACEHOLDER_FROM);
+function isEmptyFrom(from: string): boolean {
+  return !from.trim();
 }
 
 export async function loadBusinessProfile(): Promise<BusinessProfile | null> {
@@ -33,7 +31,7 @@ export async function saveBusinessProfile(profile: BusinessProfile): Promise<voi
 
 export async function recoverBrandingFromStorage(): Promise<Partial<BusinessProfile>> {
   const saved = await loadBusinessProfile();
-  if (saved?.logo || (saved?.from && !isPlaceholderFrom(saved.from))) {
+  if (saved?.logo || (saved?.from && !isEmptyFrom(saved.from))) {
     return saved;
   }
 
@@ -46,7 +44,7 @@ export async function recoverBrandingFromStorage(): Promise<Partial<BusinessProf
       if (!raw) continue;
       const invoice = JSON.parse(raw) as Invoice;
       if (invoice.logo && !recovered.logo) recovered.logo = invoice.logo;
-      if (invoice.from && !isPlaceholderFrom(invoice.from) && !recovered.from) {
+      if (invoice.from && !isEmptyFrom(invoice.from) && !recovered.from) {
         recovered.from = invoice.from;
       }
     } catch {
@@ -60,20 +58,18 @@ export async function recoverBrandingFromStorage(): Promise<Partial<BusinessProf
 export function applyBranding(invoice: Invoice, branding: Partial<BusinessProfile>): Invoice {
   const next = { ...invoice };
   if (branding.logo && !next.logo) next.logo = branding.logo;
-  if (branding.from && isPlaceholderFrom(next.from)) next.from = branding.from;
+  if (branding.from && isEmptyFrom(next.from)) next.from = branding.from;
   return next;
 }
 
 export function normalizeLoadedInvoice(raw: Partial<Invoice>): Invoice {
-  const defaults = createDefaultInvoice();
-  const merged: Invoice = {
+  const defaults = createBlankInvoice();
+  return {
     ...defaults,
     ...raw,
     labels: { ...defaults.labels, ...raw.labels },
     items: raw.items?.length ? raw.items : defaults.items,
   };
-  if (isPlaceholderFrom(merged.from)) merged.from = defaults.from;
-  return merged;
 }
 
 export async function loadDraft(): Promise<Invoice | null> {

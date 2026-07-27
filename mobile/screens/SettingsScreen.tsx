@@ -7,7 +7,7 @@ import { TemplateSettings } from '../components/TemplateSettings';
 import { colors, shared } from '../theme';
 
 export function SettingsScreen() {
-  const { invoice, updateInvoice, resetInvoice, loadSample } = useInvoice();
+  const { invoice, updateInvoice, resetInvoice } = useInvoice();
 
   return (
     <SafeAreaView style={shared.screen} edges={['top']}>
@@ -20,7 +20,6 @@ export function SettingsScreen() {
           invoice={invoice}
           onChange={updateInvoice}
           onReset={resetInvoice}
-          onLoadSample={loadSample}
         />
       </View>
     </SafeAreaView>

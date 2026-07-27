@@ -1,13 +1,10 @@
 import React from 'react';
-import { ScrollView, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { ScrollView, View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { HelpCircle, Sparkles } from 'lucide-react-native';
-import { useInvoice } from '../context/InvoiceContext';
 import { colors, shared } from '../theme';
 
 export function MoreScreen() {
-  const { loadSample } = useInvoice();
-
   return (
     <SafeAreaView style={shared.screen} edges={['top']}>
       <View style={styles.header}>
@@ -31,12 +28,7 @@ export function MoreScreen() {
           <Text style={styles.bullet}>• Branded Styling: Pick accent colors in the Style tab.</Text>
           <Text style={styles.bullet}>• Logo: Tap &quot;Add Your Logo&quot; on the invoice to upload an image.</Text>
           <Text style={styles.bullet}>• PDF Export: Download & share PDFs via the Export button.</Text>
-          <Text style={styles.bullet}>• Expo Go: Scan the QR code from your dev server to run on your phone.</Text>
         </View>
-
-        <TouchableOpacity style={styles.demoBtn} onPress={loadSample}>
-          <Text style={styles.demoBtnText}>Reset to Demo Data</Text>
-        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -66,13 +58,4 @@ const styles = StyleSheet.create({
   tipTitle: { fontSize: 13, fontWeight: '700', color: '#854d0e' },
   tipBody: { fontSize: 12, color: '#854d0e', lineHeight: 18 },
   bullet: { fontSize: 12, color: colors.gray600, lineHeight: 22 },
-  demoBtn: {
-    backgroundColor: colors.blue50,
-    borderWidth: 1,
-    borderColor: colors.blue100,
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  demoBtnText: { fontSize: 12, fontWeight: '700', color: colors.blue700 },
 });

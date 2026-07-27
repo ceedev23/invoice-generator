@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Invoice, SavedInvoiceListItem } from '@/lib/types';
 import {
   createBlankInvoice,
-  createDefaultInvoice,
   calculateInvoice,
   generateInvoiceNumber,
   formatCurrency,
@@ -145,7 +144,7 @@ export function InvoiceApp() {
 
   useEffect(() => {
     if (!hydrated || !invoice) return;
-    if (invoice.logo || (invoice.from && !invoice.from.startsWith('Your Company Name'))) {
+    if (invoice.logo || invoice.from.trim()) {
       const profile = { logo: invoice.logo, from: invoice.from };
       saveBusinessProfile(profile);
       if (user) {
@@ -266,10 +265,6 @@ export function InvoiceApp() {
     }
   };
 
-  const handleLoadSample = () => {
-    setInvoice(createDefaultInvoice());
-  };
-
   const handleDownloadPDF = async () => {
     if (!invoice) return;
     setIsExporting(true);
@@ -310,10 +305,7 @@ export function InvoiceApp() {
     if (!invoice || saveStatus === 'saving') return;
 
     setSaveStatus('saving');
-    const saveId =
-      invoice.id === 'inv_default'
-        ? `inv_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
-        : invoice.id;
+    const saveId = invoice.id;
     const invoiceToSave = { ...invoice, id: saveId };
     const calculations = calculateInvoice(invoiceToSave);
     const newListItem: SavedInvoiceListItem = {
@@ -532,11 +524,10 @@ export function InvoiceApp() {
             <span className="italic text-lg">iG</span>
           </div>
           <div>
-            <h1 className="text-lg font-extrabold text-slate-800 tracking-tight flex items-center gap-1.5">
-              <span>Invoice Generator</span>
-              <span className="text-[10px] font-bold py-0.5 px-2 bg-blue-50 text-blue-700 rounded-md border border-blue-100/30">PRO</span>
+            <h1 className="text-lg font-extrabold text-slate-800 tracking-tight">
+              Invoice Generator
             </h1>
-            <p className="text-xs text-gray-500">Click any element directly on the page to customize layout labels & language!</p>
+            <p className="text-xs text-gray-500">Create and edit invoices directly on the page.</p>
           </div>
         </div>
 
@@ -561,11 +552,9 @@ export function InvoiceApp() {
       <div className="lg:hidden no-print">
         {mobileScreen === 'invoice' && (
           <div className="px-3 pt-3 space-y-3">
-            <div className="bg-blue-50/50 border border-blue-100/50 rounded-xl p-3 text-xs text-blue-800 flex items-start gap-2">
-              <Info className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" />
-              <span>
-                <strong>WYSIWYG:</strong> Tap any label or field to edit it directly on the invoice.
-              </span>
+            <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-gray-600 flex items-start gap-2">
+              <Info className="h-3.5 w-3.5 text-gray-400 shrink-0 mt-0.5" />
+              <span>Tap any field on the invoice to edit.</span>
             </div>
             <InvoiceSheet invoice={invoice} onChange={handleInvoiceChange} innerRef={invoiceRef} />
             <div className="p-4 bg-white rounded-xl border border-gray-100 shadow-sm">
@@ -582,7 +571,7 @@ export function InvoiceApp() {
                 <Settings className="h-4 w-4 text-blue-500" />
                 Format Settings
               </h2>
-              <TemplateSettings invoice={invoice} onChange={handleInvoiceChange} onReset={handleReset} onLoadSample={handleLoadSample} />
+              <TemplateSettings invoice={invoice} onChange={handleInvoiceChange} onReset={handleReset} />
             </div>
           </div>
         )}
@@ -618,14 +607,6 @@ export function InvoiceApp() {
               </h2>
               {guideContent}
             </div>
-            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-              <button
-                onClick={handleLoadSample}
-                className="w-full py-2.5 text-xs font-bold text-blue-700 bg-blue-50 active:bg-blue-100 rounded-xl border border-blue-100 touch-manipulation"
-              >
-                Reset to Demo Data
-              </button>
-            </div>
           </div>
         )}
 
@@ -635,16 +616,9 @@ export function InvoiceApp() {
       {/* Desktop: two-column layout */}
       <main className="hidden lg:grid max-w-7xl mx-auto grid-cols-1 lg:grid-cols-12 gap-8 items-start px-0">
         <div className="lg:col-span-8 space-y-4">
-          <div className="no-print bg-blue-50/50 border border-blue-100/50 rounded-xl p-3 px-4 text-xs text-blue-800 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Info className="h-4 w-4 text-blue-500 shrink-0" />
-              <span>
-                <strong>WYSIWYG Mode:</strong> Tap or double-click text labels to edit them (e.g. rename &quot;Tax&quot; or &quot;Due Date&quot; into Spanish or French).
-              </span>
-            </div>
-            <button onClick={handleLoadSample} className="text-[10px] font-bold text-blue-700 hover:underline shrink-0">
-              Reset to Demo Data &rarr;
-            </button>
+          <div className="no-print rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-xs text-gray-600 flex items-center gap-2">
+            <Info className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+            <span>Click any field on the invoice to edit.</span>
           </div>
 
           <div className="relative">
@@ -686,7 +660,7 @@ export function InvoiceApp() {
               <AnimatePresence mode="wait">
                 {activeTab === 'settings' && (
                   <motion.div key="settings" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.15 }}>
-                    <TemplateSettings invoice={invoice} onChange={handleInvoiceChange} onReset={handleReset} onLoadSample={handleLoadSample} />
+                    <TemplateSettings invoice={invoice} onChange={handleInvoiceChange} onReset={handleReset} />
                   </motion.div>
                 )}
                 {activeTab === 'history' && (

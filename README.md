@@ -1,20 +1,54 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Invoice Generator & Time Tracker
 
-# Run and deploy your AI Studio app
+A Next.js web app and Expo mobile companion for creating professional invoices and tracking billable hours. Features real-time calculations, custom branding, PDF export, and optional Supabase cloud sync.
 
-This contains everything you need to run your app locally.
+## Features
 
-View your app in AI Studio: https://ai.studio/apps/3a292ea0-6c2d-4d7f-ba27-771900d9acfe
+- **Invoice Generator** — WYSIWYG invoice editor with customizable templates, currencies, colors, and fonts
+- **Time Tracker** — Log hours and auto-generate weekly invoices from time entries
+- **PDF Export** — Download high-fidelity invoice PDFs
+- **Cloud Sync** — Optional Supabase authentication and draft/invoice persistence
 
-## Run Locally
+## Prerequisites
 
-**Prerequisites:**  Node.js
+- Node.js 18+
+- npm
 
+## Run Locally (Web)
 
 1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+
+   ```bash
+   npm install
+   ```
+
+2. Copy environment variables:
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+3. Fill in your Supabase credentials in `.env.local` (see `.env.example` for required variables).
+
+4. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+5. Open [http://localhost:3000](http://localhost:3000).
+
+## Mobile App
+
+See [mobile/README.md](mobile/README.md) for Expo setup instructions.
+
+## Deploy to Vercel
+
+1. Push your repository to GitHub.
+2. Import the project in [Vercel](https://vercel.com).
+3. Set the environment variables from `.env.example` in your Vercel project settings.
+4. Deploy.
+
+## Supabase Setup
+
+Run the SQL migrations in the `supabase/` folder against your Supabase project to create the required tables and rate-limit functions.

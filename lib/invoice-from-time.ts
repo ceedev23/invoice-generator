@@ -3,7 +3,7 @@ import { Invoice, InvoiceItem, SavedInvoiceListItem } from '@/lib/types';
 import { applyBranding, normalizeLoadedInvoice, recoverBrandingFromStorage } from '@/lib/storage';
 import {
   calculateInvoice,
-  createDefaultInvoice,
+  createBlankInvoice,
   generateInvoiceNumber,
 } from '@/lib/utils';
 import {
@@ -22,13 +22,12 @@ import {
 import { upsertDraft, saveInvoice, fetchInvoice, deleteInvoice } from '@/lib/supabase/invoices';
 
 export const HOURLY_RATE_KEY = 'time_tracker_hourly_rate';
-export const DEFAULT_HOURLY_RATE = 75;
 
-export function getStoredHourlyRate(): number {
-  if (typeof window === 'undefined') return DEFAULT_HOURLY_RATE;
+export function getStoredHourlyRate(): number | null {
+  if (typeof window === 'undefined') return null;
   const raw = localStorage.getItem(HOURLY_RATE_KEY);
   const parsed = raw ? parseFloat(raw) : NaN;
-  return !Number.isNaN(parsed) && parsed > 0 ? parsed : DEFAULT_HOURLY_RATE;
+  return !Number.isNaN(parsed) && parsed > 0 ? parsed : null;
 }
 
 export function saveHourlyRate(rate: number): void {
@@ -125,14 +124,14 @@ export function buildOrUpdateWeeklyInvoice(
   const dueDate = due.toISOString().split('T')[0];
   const weekLabel = formatDate(`${weekStart}T12:00:00`);
 
-  const base = normalizeLoadedInvoice(createDefaultInvoice());
+  const base = normalizeLoadedInvoice(createBlankInvoice());
   const invoice: Invoice = {
     ...base,
     id,
     number: generateInvoiceNumber(weekStart),
     date: weekStart,
     dueDate,
-    to: entry.clientName || base.to,
+    to: entry.clientName,
     items: [lineItem],
     notes: `Weekly invoice — week starting ${weekLabel}`,
     terms: '',
@@ -188,14 +187,14 @@ export function buildInvoiceFromSelectedEntries(
     .join('_')
     .slice(0, 60)}`;
 
-  const base = normalizeLoadedInvoice(createDefaultInvoice());
+  const base = normalizeLoadedInvoice(createBlankInvoice());
   const invoice: Invoice = {
     ...base,
     id,
     number: generateInvoiceNumber(earliest),
     date: earliest,
     dueDate,
-    to: clientName || base.to,
+    to: clientName,
     items,
     notes: `Invoice from ${sorted.length} selected time ${sorted.length === 1 ? 'entry' : 'entries'}`,
     terms: '',

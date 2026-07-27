@@ -2,8 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import { Alert } from 'react-native';
 import { Invoice, SavedInvoiceListItem } from '../lib/types';
 import {
-  createDefaultInvoice,
-  createEmptyItem,
+  createBlankInvoice,
   calculateInvoice,
   generateInvoiceNumber,
 } from '../lib/utils';
@@ -30,7 +29,6 @@ interface InvoiceContextValue {
   calculations: ReturnType<typeof calculateInvoice>;
   updateInvoice: (fields: Partial<Invoice>) => void;
   resetInvoice: () => void;
-  loadSample: () => void;
   saveCurrent: () => Promise<void>;
   loadSaved: (id: string) => Promise<boolean>;
   deleteSaved: (id: string) => Promise<void>;
@@ -40,7 +38,7 @@ interface InvoiceContextValue {
 const InvoiceContext = createContext<InvoiceContextValue | null>(null);
 
 export function InvoiceProvider({ children }: { children: React.ReactNode }) {
-  const [invoice, setInvoice] = useState<Invoice>(createDefaultInvoice);
+  const [invoice, setInvoice] = useState<Invoice>(createBlankInvoice);
   const [savedList, setSavedList] = useState<SavedInvoiceListItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -55,7 +53,7 @@ export function InvoiceProvider({ children }: { children: React.ReactNode }) {
       if (draft) {
         setInvoice(applyBranding(normalizeLoadedInvoice(draft), branding));
       } else {
-        setInvoice(applyBranding(createDefaultInvoice(), branding));
+        setInvoice(applyBranding(createBlankInvoice(), branding));
       }
       setSavedList(list);
       setHydrated(true);
@@ -64,7 +62,7 @@ export function InvoiceProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!hydrated) return;
-    if (invoice.logo || (invoice.from && !invoice.from.startsWith('Your Company Name'))) {
+    if (invoice.logo || invoice.from.trim()) {
       saveBusinessProfile({ logo: invoice.logo, from: invoice.from });
     }
   }, [invoice.logo, invoice.from, hydrated]);
@@ -97,22 +95,14 @@ export function InvoiceProvider({ children }: { children: React.ReactNode }) {
         style: 'destructive',
         onPress: () => {
           setInvoice((prev) => {
-            const empty = createDefaultInvoice();
-            empty.items = [createEmptyItem()];
-            empty.from = prev.from;
-            empty.logo = prev.logo;
-            empty.to = '';
-            empty.notes = '';
-            empty.terms = '';
-            return empty;
+            const blank = createBlankInvoice();
+            blank.from = prev.from;
+            blank.logo = prev.logo;
+            return blank;
           });
         },
       },
     ]);
-  }, []);
-
-  const loadSample = useCallback(() => {
-    setInvoice(createDefaultInvoice());
   }, []);
 
   const saveCurrent = useCallback(async () => {
@@ -178,7 +168,6 @@ export function InvoiceProvider({ children }: { children: React.ReactNode }) {
         calculations,
         updateInvoice,
         resetInvoice,
-        loadSample,
         saveCurrent,
         loadSaved,
         deleteSaved,

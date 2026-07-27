@@ -240,3 +240,17 @@ export function parseHoursInput(value: string): number | null {
 
   return null;
 }
+
+/** Parse a monetary hourly rate (not a duration). Rejects values like "75m" or "8h". */
+export function parseHourlyRateInput(value: string): number | null {
+  const trimmed = value.trim().replace(',', '.');
+  if (!trimmed) return null;
+
+  // Require a plain positive number (optional leading currency symbol)
+  if (!/^\$?\d+(\.\d+)?$/.test(trimmed)) return null;
+
+  const amount = parseFloat(trimmed.replace(/^\$/, ''));
+  if (Number.isNaN(amount) || amount <= 0) return null;
+
+  return Math.round(amount * 100) / 100;
+}

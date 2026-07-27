@@ -1,5 +1,5 @@
 import { Invoice } from '@/lib/types';
-import { createDefaultInvoice } from '@/lib/utils';
+import { createBlankInvoice } from '@/lib/utils';
 
 const PROFILE_KEY = 'invoice_business_profile';
 
@@ -24,15 +24,13 @@ export function saveBusinessProfile(profile: BusinessProfile): void {
   localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
 }
 
-const PLACEHOLDER_FROM = 'Your Company Name';
-
-function isPlaceholderFrom(from: string): boolean {
-  return !from || from.startsWith(PLACEHOLDER_FROM);
+function isEmptyFrom(from: string): boolean {
+  return !from.trim();
 }
 
 export function recoverBrandingFromStorage(): Partial<BusinessProfile> {
   const saved = loadBusinessProfile();
-  if (saved?.logo || (saved?.from && !isPlaceholderFrom(saved.from))) {
+  if (saved?.logo || (saved?.from && !isEmptyFrom(saved.from))) {
     return saved;
   }
 
@@ -43,7 +41,7 @@ export function recoverBrandingFromStorage(): Partial<BusinessProfile> {
     try {
       const invoice = JSON.parse(localStorage.getItem(key)!) as Invoice;
       if (invoice.logo && !recovered.logo) recovered.logo = invoice.logo;
-      if (invoice.from && !isPlaceholderFrom(invoice.from) && !recovered.from) {
+      if (invoice.from && !isEmptyFrom(invoice.from) && !recovered.from) {
         recovered.from = invoice.from;
       }
     } catch {
@@ -56,7 +54,7 @@ export function recoverBrandingFromStorage(): Partial<BusinessProfile> {
     try {
       const draft = JSON.parse(draftRaw) as Invoice;
       if (draft.logo && !recovered.logo) recovered.logo = draft.logo;
-      if (draft.from && !isPlaceholderFrom(draft.from) && !recovered.from) {
+      if (draft.from && !isEmptyFrom(draft.from) && !recovered.from) {
         recovered.from = draft.from;
       }
     } catch {
@@ -70,18 +68,16 @@ export function recoverBrandingFromStorage(): Partial<BusinessProfile> {
 export function applyBranding(invoice: Invoice, branding: Partial<BusinessProfile>): Invoice {
   const next = { ...invoice };
   if (branding.logo && !next.logo) next.logo = branding.logo;
-  if (branding.from && isPlaceholderFrom(next.from)) next.from = branding.from;
+  if (branding.from && isEmptyFrom(next.from)) next.from = branding.from;
   return next;
 }
 
 export function normalizeLoadedInvoice(raw: Partial<Invoice>): Invoice {
-  const defaults = createDefaultInvoice();
-  const merged: Invoice = {
+  const defaults = createBlankInvoice();
+  return {
     ...defaults,
     ...raw,
     labels: { ...defaults.labels, ...raw.labels },
     items: raw.items?.length ? raw.items : defaults.items,
   };
-  if (isPlaceholderFrom(merged.from)) merged.from = defaults.from;
-  return merged;
 }

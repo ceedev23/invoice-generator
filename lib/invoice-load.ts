@@ -1,6 +1,6 @@
 import { Invoice, SavedInvoiceListItem } from '@/lib/types';
 import { applyBranding, normalizeLoadedInvoice, recoverBrandingFromStorage } from '@/lib/storage';
-import { createDefaultInvoice } from '@/lib/utils';
+import { createBlankInvoice } from '@/lib/utils';
 
 export const DRAFT_KEY = 'invoice_current_draft';
 export const DRAFT_UPDATED_AT_KEY = 'invoice_current_draft_updated_at';
@@ -94,7 +94,7 @@ export function resolveInitialInvoice(
 ): Invoice {
   const { invoice: local, updatedAt: localUpdatedAt } = readLocalDraft();
   const preferred = pickPreferredDraft(cloud, cloudUpdatedAt, local, localUpdatedAt);
-  const base = preferred ?? createDefaultInvoice();
+  const base = preferred ?? createBlankInvoice();
   return applyBranding(normalizeLoadedInvoice(base), branding);
 }
 

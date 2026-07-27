@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Switch, StyleSheet, ScrollView } from 'react-native';
-import { FileText, Palette, Settings, RotateCcw, FileSpreadsheet } from 'lucide-react-native';
+import { FileText, Palette, Settings, RotateCcw } from 'lucide-react-native';
 import { Invoice } from '../lib/types';
 import {
   COMMON_CURRENCIES,
@@ -15,10 +15,9 @@ interface Props {
   invoice: Invoice;
   onChange: (fields: Partial<Invoice>) => void;
   onReset: () => void;
-  onLoadSample: () => void;
 }
 
-export function TemplateSettings({ invoice, onChange, onReset, onLoadSample }: Props) {
+export function TemplateSettings({ invoice, onChange, onReset }: Props) {
   const [customCurrency, setCustomCurrency] = useState(false);
 
   const handleTemplateChange = (title: string) => {
@@ -156,10 +155,6 @@ export function TemplateSettings({ invoice, onChange, onReset, onLoadSample }: P
         <TouchableOpacity style={[shared.secondaryBtn, { flex: 1 }]} onPress={onReset}>
           <RotateCcw size={14} color={colors.gray600} />
           <Text style={shared.secondaryBtnText}>Clear Form</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[shared.secondaryBtn, { flex: 1 }]} onPress={onLoadSample}>
-          <FileSpreadsheet size={14} color={colors.gray600} />
-          <Text style={shared.secondaryBtnText}>Example Data</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>

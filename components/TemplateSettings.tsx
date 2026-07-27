@@ -1,16 +1,15 @@
 import React, { useState } from 'react';
 import { Invoice, DiscountType, TaxType } from '@/lib/types';
 import { COMMON_CURRENCIES, COLOR_OPTIONS, FONT_OPTIONS, DOCUMENT_TEMPLATES, generateInvoiceNumber } from '@/lib/utils';
-import { FileText, Coins, Palette, Settings, RotateCcw, FileSpreadsheet, Eye, EyeOff } from 'lucide-react';
+import { FileText, Coins, Palette, Settings, RotateCcw, Eye, EyeOff } from 'lucide-react';
 
 interface TemplateSettingsProps {
   invoice: Invoice;
   onChange: (fields: Partial<Invoice>) => void;
   onReset: () => void;
-  onLoadSample: () => void;
 }
 
-export function TemplateSettings({ invoice, onChange, onReset, onLoadSample }: TemplateSettingsProps) {
+export function TemplateSettings({ invoice, onChange, onReset }: TemplateSettingsProps) {
   const [customCurrency, setCustomCurrency] = useState(false);
   const [customSymbol, setCustomSymbol] = useState(invoice.currencySymbol);
 
@@ -254,20 +253,13 @@ export function TemplateSettings({ invoice, onChange, onReset, onLoadSample }: T
       </div>
 
       {/* Template Actions */}
-      <div className="flex gap-2">
+      <div>
         <button
           onClick={onReset}
-          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-medium border border-gray-200 text-gray-600 rounded-lg hover:bg-gray-50 transition-all cursor-pointer"
+          className="w-full flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-medium border border-gray-200 text-gray-600 rounded-lg hover:bg-gray-50 transition-all cursor-pointer"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           <span>Clear Form</span>
-        </button>
-        <button
-          onClick={onLoadSample}
-          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-medium bg-gray-50 hover:bg-gray-100 text-gray-700 rounded-lg transition-all border border-gray-200 cursor-pointer"
-        >
-          <FileSpreadsheet className="h-3.5 w-3.5" />
-          <span>Example Data</span>
         </button>
       </div>
     </div>

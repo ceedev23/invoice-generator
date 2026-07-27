@@ -69,34 +69,41 @@ export const getItemLineTotal = (item: InvoiceItem): number => {
   return item.quantity * item.rate;
 };
 
-export const createDefaultInvoice = (): Invoice => {
-  const date = '2026-05-25';
-  const dueDate = '2026-06-08';
+export const getTodayDateString = (): string => {
+  const today = new Date();
+  const yyyy = today.getFullYear();
+  const mm = String(today.getMonth() + 1).padStart(2, '0');
+  const dd = String(today.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+};
+
+export const createBlankInvoice = (): Invoice => {
+  const date = getTodayDateString();
+  const due = new Date(`${date}T12:00:00`);
+  due.setDate(due.getDate() + 30);
+  const dueDate = due.toISOString().split('T')[0];
 
   return {
-    id: Math.random().toString(36).substr(2, 9),
+    id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
     title: 'INVOICE',
     number: generateInvoiceNumber(date),
     logo: null,
-    from: 'Chinedum Akpala',
-    to: 'The Crystal Clean Team\n1046 Kent Avenue, Oakville, Ontario\n416-906-1878\ninfo@thecrystalcleanteam.com',
+    from: '',
+    to: '',
     shipTo: '',
     date,
     paymentTerms: '',
     dueDate,
     poNumber: '',
-    items: [
-      { id: 'item-1', name: 'Cleaning Service', quantity: 1, rate: 200 },
-      { id: 'item-2', name: 'Cleaning Service', quantity: 7, rate: 23 },
-    ],
+    items: [createEmptyItem()],
     notes: '',
     terms: '',
-    showShipTo: true,
-    showPoNumber: true,
+    showShipTo: false,
+    showPoNumber: false,
     showDiscount: false,
     showTax: true,
     showShipping: false,
-    showAmountPaid: true,
+    showAmountPaid: false,
     discountType: 'percentage',
     discountValue: 0,
     taxType: 'percentage',

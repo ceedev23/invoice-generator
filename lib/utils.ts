@@ -124,62 +124,6 @@ export const createBlankInvoice = (): Invoice => {
   };
 };
 
-export const createDefaultInvoice = (): Invoice => {
-  const date = '2026-05-25';
-  const dueDate = '2026-06-08';
-
-  return {
-    id: 'inv_default',
-    title: 'INVOICE',
-    number: generateInvoiceNumber(date),
-    logo: null,
-    from: 'Chinedum Akpala',
-    to: 'The Crystal Clean Team\n1046 Kent Avenue, Oakville, Ontario\n416-906-1878\ninfo@thecrystalcleanteam.com',
-    shipTo: '',
-    date,
-    paymentTerms: '',
-    dueDate,
-    poNumber: '',
-    items: [
-      {
-        id: 'item-1',
-        name: 'Cleaning Service',
-        quantity: 1,
-        rate: 200,
-      },
-      {
-        id: 'item-2',
-        name: 'Cleaning Service',
-        quantity: 7,
-        rate: 23,
-      },
-    ],
-    notes: '',
-    terms: '',
-
-    showShipTo: true,
-    showPoNumber: true,
-    showDiscount: false,
-    showTax: true,
-    showShipping: false,
-    showAmountPaid: true,
-
-    discountType: 'percentage',
-    discountValue: 0,
-    taxType: 'percentage',
-    taxValue: 13,
-    shippingValue: 0,
-    amountPaid: 0,
-
-    currencySymbol: '$',
-    currencyCode: 'CAD',
-    primaryColor: '#3b82f6',
-    fontFamily: 'font-inter',
-
-    labels: { ...DEFAULT_LABELS },
-  };
-};
-
 export interface InvoiceCalculations {
   subtotal: number;
   discountAmount: number;

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Clock, Plus } from 'lucide-react';
-import { formatDate, formatLiveClock, parseDateInput, parseHoursInput, toDateInputValue } from '@/lib/time-utils';
+import { formatDate, formatLiveClock, parseDateInput, parseHoursInput, parseHourlyRateInput, toDateInputValue } from '@/lib/time-utils';
 import { getStoredHourlyRate, saveHourlyRate } from '@/lib/invoice-from-time';
 
 interface TimeEntryFormProps {
@@ -21,7 +21,10 @@ export function TimeEntryForm({ onSubmit }: TimeEntryFormProps) {
   const [hoursInput, setHoursInput] = useState('');
   const [clientName, setClientName] = useState('');
   const [description, setDescription] = useState('');
-  const [hourlyRateInput, setHourlyRateInput] = useState(() => String(getStoredHourlyRate()));
+  const [hourlyRateInput, setHourlyRateInput] = useState(() => {
+    const stored = getStoredHourlyRate();
+    return stored !== null ? String(stored) : '';
+  });
   const [error, setError] = useState('');
   const [now, setNow] = useState(() => new Date());
   const [useManualDate, setUseManualDate] = useState(false);
@@ -43,8 +46,8 @@ export function TimeEntryForm({ onSubmit }: TimeEntryFormProps) {
       setError('Hours cannot exceed 24 per entry.');
       return;
     }
-    const hourlyRate = parseHoursInput(hourlyRateInput);
-    if (hourlyRate === null || hourlyRate <= 0) {
+    const hourlyRate = parseHourlyRateInput(hourlyRateInput);
+    if (hourlyRate === null) {
       setError('Enter a valid hourly rate (e.g. 75 or 120).');
       return;
     }
