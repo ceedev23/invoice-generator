@@ -1,5 +1,5 @@
-import { InvoiceApp } from '@/components/invoice-app';
+import { TimeTrackerApp } from '@/components/time-tracker-app';
 
 export default function Home() {
-  return <InvoiceApp />;
+  return <TimeTrackerApp />;
 }

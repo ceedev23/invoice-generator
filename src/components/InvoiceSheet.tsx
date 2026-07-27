@@ -314,7 +314,6 @@ export function InvoiceSheet({ invoice, onChange, innerRef }: InvoiceSheetProps)
                 className="text-right font-bold text-white bg-transparent border border-transparent focus:outline-none w-full"
               />
             </th>
-            <th className="w-[4%] no-print"></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-100">

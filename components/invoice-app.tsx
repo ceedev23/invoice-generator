@@ -1,193 +1,268 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Invoice, SavedInvoiceListItem } from '@/lib/types';
-import { createDefaultInvoice, createEmptyItem, calculateInvoice } from '@/lib/utils';
+import {
+  createBlankInvoice,
+  createDefaultInvoice,
+  calculateInvoice,
+  generateInvoiceNumber,
+  formatCurrency,
+} from '@/lib/utils';
+import {
+  applyBranding,
+  normalizeLoadedInvoice,
+  recoverBrandingFromStorage,
+  saveBusinessProfile,
+} from '@/lib/storage';
+import {
+  mergeSavedLists,
+  readLocalDraft,
+  readLocalInvoiceById,
+  readLocalSavedList,
+  resolveInitialInvoice,
+  writeLocalDraft,
+  withTimeout,
+} from '@/lib/invoice-load';
+import {
+  fetchDraft,
+  fetchSavedList,
+  fetchInvoice,
+  upsertDraft,
+  saveInvoice as saveInvoiceToDb,
+  deleteInvoice as deleteInvoiceFromDb,
+} from '@/lib/supabase/invoices';
+import { fetchProfile, upsertProfile } from '@/lib/supabase/profiles';
+import { useAuth } from '@/components/auth-provider';
 import { InvoiceSheet } from '@/components/InvoiceSheet';
 import { TemplateSettings } from '@/components/TemplateSettings';
 import { InvoiceHistory } from '@/components/InvoiceHistory';
 import { motion, AnimatePresence } from 'motion/react';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
-import { Download, Printer, History, Settings, HelpCircle, Sparkles, Info } from 'lucide-react';
-
-function oklchToRgb(l: number, c: number, h: number, a: number = 1): string {
-  const hRad = (h * Math.PI) / 180;
-  const oklabA = c * Math.cos(hRad);
-  const oklabB = c * Math.sin(hRad);
-
-  const lLms = l + 0.3963377774 * oklabA + 0.2158037573 * oklabB;
-  const mLms = l - 0.1055613458 * oklabA - 0.0638541728 * oklabB;
-  const sLms = l - 0.0894841775 * oklabA - 1.291485548 * oklabB;
-
-  const lCube = lLms * lLms * lLms;
-  const mCube = mLms * mLms * mLms;
-  const sCube = sLms * sLms * sLms;
-
-  const rLin = +4.0767416621 * lCube - 3.3077115913 * mCube + 0.2309699292 * sCube;
-  const gLin = -1.2684380046 * lCube + 2.6097574011 * mCube - 0.3413193965 * sCube;
-  const bLin = -0.0041960863 * lCube - 0.7034186147 * mCube + 1.707614701 * sCube;
-
-  const toSrgb = (val: number) => {
-    const clamped = Math.max(0, Math.min(1, val));
-    return clamped <= 0.0031308 ? clamped * 12.92 : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
-  };
-
-  const r = Math.round(toSrgb(rLin) * 255);
-  const g = Math.round(toSrgb(gLin) * 255);
-  const b = Math.round(toSrgb(bLin) * 255);
-
-  return a < 1 ? `rgba(${r}, ${g}, ${b}, ${a})` : `rgb(${r}, ${g}, ${b})`;
-}
-
-function sanitizeOklchString(cssText: string): string {
-  return cssText.replace(/oklch\s*\(([^)]+)\)/gi, (match, contents) => {
-    try {
-      const parts = contents
-        .trim()
-        .split(/[\s,/;]+/)
-        .filter((p: string) => p.length > 0);
-
-      if (parts.length >= 3) {
-        const l = parseFloat(parts[0]);
-        const c = parseFloat(parts[1]);
-        const h = parseFloat(parts[2]);
-        let a = 1;
-        if (parts.length >= 4) {
-          const alphaStr = parts[3];
-          if (alphaStr.endsWith('%')) {
-            a = parseFloat(alphaStr) / 100;
-          } else {
-            a = parseFloat(alphaStr);
-          }
-        }
-
-        if (!isNaN(l) && !isNaN(c) && !isNaN(h)) {
-          const cleanL = parts[0].endsWith('%') ? l / 100 : l;
-          const cleanC = parts[1].endsWith('%') ? c / 100 : c;
-          return oklchToRgb(cleanL, cleanC, h, a);
-        }
-      }
-    } catch (e) {
-      console.warn('Error parsing single oklch value:', match, e);
-    }
-    return 'rgb(120, 120, 120)';
-  });
-}
-
-function sanitizeOklchInStyleSheets(): () => void {
-  const backups: { sheet: CSSStyleSheet; index: number; originalCssText: string }[] = [];
-  const linkBackups: { element: HTMLLinkElement; href: string; styleEl: HTMLStyleElement }[] = [];
-
-  try {
-    for (const sheet of Array.from(document.styleSheets)) {
-      try {
-        const rules = sheet.cssRules;
-        if (!rules) continue;
-
-        const ownerNode = sheet.ownerNode;
-        if (ownerNode && ownerNode.nodeName === 'STYLE') {
-          const styleEl = ownerNode as HTMLStyleElement;
-          const original = styleEl.innerHTML;
-          if (original.includes('oklch')) {
-            styleEl.innerHTML = sanitizeOklchString(original);
-            backups.push({ sheet: sheet as CSSStyleSheet, index: -1, originalCssText: original });
-          }
-        } else if (ownerNode && ownerNode.nodeName === 'LINK') {
-          const linkEl = ownerNode as HTMLLinkElement;
-          const originalRules: string[] = [];
-          let hasOklch = false;
-
-          for (let i = 0; i < rules.length; i++) {
-            const ruleCss = rules[i].cssText;
-            originalRules.push(ruleCss);
-            if (ruleCss.includes('oklch')) hasOklch = true;
-          }
-
-          if (hasOklch) {
-            const tempStyle = document.createElement('style');
-            tempStyle.innerHTML = sanitizeOklchString(originalRules.join('\n'));
-            document.head.appendChild(tempStyle);
-            linkEl.disabled = true;
-            linkBackups.push({ element: linkEl, href: linkEl.href, styleEl: tempStyle });
-          }
-        }
-      } catch {
-        // Skip cross-origin sheets
-      }
-    }
-  } catch (globalErr) {
-    console.error('Error during stylesheet oklch sanitization:', globalErr);
-  }
-
-  return () => {
-    backups.forEach((b) => {
-      if (b.index === -1 && b.sheet.ownerNode) {
-        (b.sheet.ownerNode as HTMLStyleElement).innerHTML = b.originalCssText;
-      }
-    });
-    linkBackups.forEach((b) => {
-      b.element.disabled = false;
-      b.styleEl.parentNode?.removeChild(b.styleEl);
-    });
-  };
-}
+import { MobileNav, type MobileScreen } from '@/components/MobileNav';
+import { AppSwitcher } from '@/components/AppSwitcher';
+import { Download, Printer, History, Settings, HelpCircle, Sparkles, Info, Share2, FilePlus, Save } from 'lucide-react';
 
 export function InvoiceApp() {
-  const [invoice, setInvoice] = useState<Invoice>(createDefaultInvoice);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { user, loading: authLoading } = useAuth();
+  const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [savedList, setSavedList] = useState<SavedInvoiceListItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [activeTab, setActiveTab] = useState<'settings' | 'history' | 'guide'>('settings');
+  const [mobileScreen, setMobileScreen] = useState<MobileScreen>('invoice');
   const [isExporting, setIsExporting] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const invoiceRef = useRef<HTMLDivElement | null>(null);
+  const draftSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const invoiceForSaveRef = useRef(invoice);
+  const userForSaveRef = useRef(user);
+  const handledNewParam = useRef(false);
+  invoiceForSaveRef.current = invoice;
+  userForSaveRef.current = user;
 
-  useEffect(() => {
-    const savedDraft = localStorage.getItem('invoice_current_draft');
-    if (savedDraft) {
-      try {
-        setInvoice(JSON.parse(savedDraft));
-      } catch {
-        // Fallback to default
-      }
-    }
-
-    const saved = localStorage.getItem('invoice_saved_list');
-    if (saved) {
-      try {
-        setSavedList(JSON.parse(saved));
-      } catch {
-        // Fallback to empty
-      }
-    }
-
-    setHydrated(true);
+  const loadFromLocal = useCallback(() => {
+    const branding = recoverBrandingFromStorage();
+    setInvoice(resolveInitialInvoice(null, null, branding));
+    setSavedList(readLocalSavedList());
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
-    localStorage.setItem('invoice_current_draft', JSON.stringify(invoice));
-  }, [invoice, hydrated]);
+    if (authLoading) return;
+
+    let cancelled = false;
+
+    async function load() {
+      if (user) {
+        try {
+          const [cloudDraftResult, cloudList, profile] = await withTimeout(
+            Promise.all([
+              fetchDraft(user.id),
+              fetchSavedList(user.id),
+              fetchProfile(user.id),
+            ]),
+            8000,
+            'Invoice sync'
+          );
+          if (cancelled) return;
+
+          const branding = profile ?? recoverBrandingFromStorage();
+          const loaded = resolveInitialInvoice(
+            cloudDraftResult.invoice,
+            cloudDraftResult.updatedAt,
+            branding
+          );
+          setInvoice(loaded);
+          setSavedList(mergeSavedLists(cloudList, readLocalSavedList()));
+        } catch (err) {
+          console.error('Failed to load from Supabase:', err);
+          if (!cancelled) loadFromLocal();
+        }
+      } else {
+        loadFromLocal();
+      }
+      if (!cancelled) setHydrated(true);
+    }
+
+    setHydrated(false);
+    load();
+    return () => { cancelled = true; };
+  }, [user, authLoading, loadFromLocal]);
+
+  useEffect(() => {
+    if (authLoading || !hydrated) return;
+
+    function refreshFromLocalDraft() {
+      const { invoice: localDraft, updatedAt: localUpdatedAt } = readLocalDraft();
+      if (!localDraft) return;
+
+      setInvoice((current) => {
+        const branding = recoverBrandingFromStorage();
+        const normalized = applyBranding(normalizeLoadedInvoice(localDraft), branding);
+        if (!current) return normalized;
+
+        const currentUpdatedAt = localStorage.getItem('invoice_current_draft_updated_at');
+        const currentTime = currentUpdatedAt ? Date.parse(currentUpdatedAt) : 0;
+        const localTime = localUpdatedAt ? Date.parse(localUpdatedAt) : 0;
+        if (localTime > currentTime) return normalized;
+        return current;
+      });
+      setSavedList((current) => mergeSavedLists(current, readLocalSavedList()));
+    }
+
+    function handleVisibility() {
+      if (document.visibilityState === 'visible') refreshFromLocalDraft();
+    }
+
+    window.addEventListener('focus', refreshFromLocalDraft);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('focus', refreshFromLocalDraft);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [authLoading, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated || !invoice) return;
+    if (invoice.logo || (invoice.from && !invoice.from.startsWith('Your Company Name'))) {
+      const profile = { logo: invoice.logo, from: invoice.from };
+      saveBusinessProfile(profile);
+      if (user) {
+        upsertProfile(user.id, profile).catch((err) =>
+          console.error('Failed to save profile:', err)
+        );
+      }
+    }
+  }, [invoice?.logo, invoice?.from, hydrated, invoice, user]);
+
+  useEffect(() => {
+    if (!hydrated || !invoice) return;
+
+    writeLocalDraft(invoice);
+
+    if (!user) return;
+
+    if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
+    draftSaveTimer.current = setTimeout(() => {
+      draftSaveTimer.current = null;
+      upsertDraft(user.id, invoice).catch((err) =>
+        console.error('Failed to save draft:', err)
+      );
+    }, 800);
+
+    return () => {
+      if (draftSaveTimer.current) {
+        clearTimeout(draftSaveTimer.current);
+        draftSaveTimer.current = null;
+      }
+    };
+  }, [invoice, hydrated, user]);
+
+  useEffect(() => {
+    return () => {
+      const pendingUser = userForSaveRef.current;
+      const pendingInvoice = invoiceForSaveRef.current;
+      if (!pendingUser || !pendingInvoice) return;
+      upsertDraft(pendingUser.id, pendingInvoice).catch((err) =>
+        console.error('Failed to flush draft on exit:', err)
+      );
+    };
+  }, []);
 
   useEffect(() => {
     if (!hydrated) return;
     localStorage.setItem('invoice_saved_list', JSON.stringify(savedList));
   }, [savedList, hydrated]);
 
+  useEffect(() => {
+    if (!hydrated) return;
+    if (searchParams.get('new') !== '1') {
+      handledNewParam.current = false;
+      return;
+    }
+    if (handledNewParam.current) return;
+
+    handledNewParam.current = true;
+    const branding = recoverBrandingFromStorage();
+    const blank = applyBranding(createBlankInvoice(), branding);
+    writeLocalDraft(blank);
+    setInvoice(blank);
+    setMobileScreen('invoice');
+    router.replace('/invoice', { scroll: false });
+  }, [hydrated, searchParams, router]);
+
+  if (!hydrated || authLoading || !invoice) {
+    return (
+      <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center">
+        <div className="h-8 w-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  const currentCalculations = calculateInvoice(invoice);
+
   const handleInvoiceChange = (fields: Partial<Invoice>) => {
-    setInvoice((prev) => ({ ...prev, ...fields }));
+    setInvoice((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...fields };
+      if (fields.date !== undefined && fields.date !== prev.date) {
+        next.number = generateInvoiceNumber(fields.date);
+      }
+      return next;
+    });
   };
 
   const handleReset = () => {
     if (window.confirm('Are you sure you want to clear the current invoice? All unsaved inputs will be lost.')) {
-      const emptyInvoice = createDefaultInvoice();
-      emptyInvoice.items = [createEmptyItem()];
-      emptyInvoice.from = '';
-      emptyInvoice.to = '';
-      emptyInvoice.notes = '';
-      emptyInvoice.terms = '';
-      emptyInvoice.logo = null;
-      emptyInvoice.number = '1';
-      setInvoice(emptyInvoice);
+      handleNewBlankInvoice(false);
+    }
+  };
+
+  const handleNewBlankInvoice = (confirmIfDirty = true) => {
+    if (
+      confirmIfDirty &&
+      !window.confirm('Start a new blank invoice? Your current draft will be replaced (saved history is kept).')
+    ) {
+      return;
+    }
+
+    if (draftSaveTimer.current) {
+      clearTimeout(draftSaveTimer.current);
+      draftSaveTimer.current = null;
+    }
+
+    const branding = recoverBrandingFromStorage();
+    const blank = applyBranding(createBlankInvoice(), branding);
+    writeLocalDraft(blank);
+    setInvoice(blank);
+    setMobileScreen('invoice');
+    setActiveTab('settings');
+
+    if (user) {
+      upsertDraft(user.id, blank).catch((err) =>
+        console.error('Failed to sync blank draft:', err)
+      );
     }
   };
 
@@ -196,56 +271,16 @@ export function InvoiceApp() {
   };
 
   const handleDownloadPDF = async () => {
+    if (!invoice) return;
     setIsExporting(true);
-    let restoreStyles: (() => void) | null = null;
     try {
-      restoreStyles = sanitizeOklchInStyleSheets();
-      await new Promise((resolve) => setTimeout(resolve, 150));
-
-      const element = invoiceRef.current;
-      if (!element) throw new Error('Invoice container ref is null');
-
-      const canvas = await html2canvas(element, {
-        scale: 2.5,
-        useCORS: true,
-        logging: false,
-        backgroundColor: '#ffffff',
-        ignoreElements: (el) => el.classList.contains('no-print'),
-      });
-
-      if (restoreStyles) {
-        restoreStyles();
-        restoreStyles = null;
-      }
-
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-
-      const imgWidth = 210;
-      const pageHeight = 297;
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
-      let heightLeft = imgHeight;
-      let position = 0;
-
-      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
-      heightLeft -= pageHeight;
-
-      while (heightLeft >= 0) {
-        position = heightLeft - imgHeight;
-        pdf.addPage();
-        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
-        heightLeft -= pageHeight;
-      }
-
-      const docTitle = invoice.labels.documentTitle || 'INVOICE';
-      const docNo = invoice.number || '1';
-      pdf.save(`${docTitle.replace(/\s+/g, '_')}_#${docNo}.pdf`);
+      const { downloadInvoicePdf } = await import('@/lib/pdf');
+      await downloadInvoicePdf(invoice);
     } catch (err) {
-      console.error('Error generating high quality PDF:', err);
+      console.error('Error generating PDF:', err);
       alert('Could not compile PDF. Please check your inputs and try again.');
     } finally {
       setIsExporting(false);
-      restoreStyles?.();
     }
   };
 
@@ -253,50 +288,203 @@ export function InvoiceApp() {
     window.print();
   };
 
-  const handleSaveInvoice = () => {
-    const calculations = calculateInvoice(invoice);
+  const handleShare = async () => {
+    const shareData = {
+      title: `${invoice.labels.documentTitle || 'Invoice'} #${invoice.number}`,
+      text: `Invoice for ${invoice.to.split('\n')[0] || 'client'} — ${formatCurrency(currentCalculations.balanceDue, invoice.currencySymbol, invoice.currencyCode)} due`,
+      url: window.location.href,
+    };
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch {
+        // User cancelled or share failed
+      }
+    } else {
+      await navigator.clipboard.writeText(window.location.href);
+      alert('Link copied to clipboard');
+    }
+  };
+
+  const handleSaveInvoice = async () => {
+    if (!invoice || saveStatus === 'saving') return;
+
+    setSaveStatus('saving');
+    const saveId =
+      invoice.id === 'inv_default'
+        ? `inv_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
+        : invoice.id;
+    const invoiceToSave = { ...invoice, id: saveId };
+    const calculations = calculateInvoice(invoiceToSave);
     const newListItem: SavedInvoiceListItem = {
-      id: invoice.id,
-      number: invoice.number,
-      to: invoice.to || 'No Client Name',
-      date: invoice.date || 'No Date',
+      id: saveId,
+      number: invoiceToSave.number,
+      to: invoiceToSave.to || 'No Client Name',
+      date: invoiceToSave.date || 'No Date',
       total: calculations.total,
-      currencySymbol: invoice.currencySymbol,
+      currencySymbol: invoiceToSave.currencySymbol,
       updatedAt: new Date().toISOString(),
     };
 
-    const filteredList = savedList.filter((item) => item.id !== invoice.id);
-    localStorage.setItem(`invoice_full_state_${invoice.id}`, JSON.stringify(invoice));
+    const filteredList = savedList.filter((item) => item.id !== saveId);
     setSavedList([newListItem, ...filteredList]);
+    localStorage.setItem(`invoice_full_state_${saveId}`, JSON.stringify(invoiceToSave));
+    writeLocalDraft(invoiceToSave);
+    if (saveId !== invoice.id) {
+      setInvoice(invoiceToSave);
+    }
+
+    if (user) {
+      try {
+        await saveInvoiceToDb(user.id, invoiceToSave);
+      } catch (err) {
+        console.error('Failed to save invoice:', err);
+        alert('Could not save invoice to the cloud. Your copy was saved on this device.');
+      }
+    }
+
+    setSaveStatus('saved');
+    window.setTimeout(() => setSaveStatus('idle'), 2000);
   };
 
-  const handleLoadInvoice = (id: string) => {
-    const fullStateString = localStorage.getItem(`invoice_full_state_${id}`);
-    if (fullStateString) {
+  const guideContent = (
+    <div className="space-y-4 text-xs text-gray-600 leading-relaxed">
+      <div className="p-3.5 bg-yellow-50/50 rounded-xl border border-yellow-100/60 text-yellow-800 space-y-1.5">
+        <h4 className="font-bold flex items-center gap-1">
+          <Sparkles className="h-3.5 w-3.5 text-yellow-600" />
+          <span>Localization Secret</span>
+        </h4>
+        <p>
+          Translate your entire invoice with ease. Standard labels on the sheet page (e.g. &quot;Bill To&quot;, &quot;Date&quot;) can be modified by typing directly on them.
+        </p>
+      </div>
+      <div className="space-y-2">
+        <h4 className="font-bold text-gray-700">Helpful Shortcuts & Tips</h4>
+        <ul className="list-disc pl-4 space-y-2">
+          <li><strong>Auto-Save:</strong> The current draft is automatically saved so you won&apos;t lose changes if you reload your browser tab.</li>
+          <li><strong>Branded Styling:</strong> Pick colors from the color palette to apply bespoke theme accents on headers, active values, and subtotal borders.</li>
+          <li><strong>Images:</strong> Click the <em>&quot;Add Your Logo&quot;</em> panel to embed your corporate branding assets.</li>
+          <li><strong>Install App:</strong> Add to your home screen from the browser menu for a full-screen app experience.</li>
+        </ul>
+      </div>
+    </div>
+  );
+
+  const primaryActions = (
+    <div className="space-y-2.5">
+      <button
+        type="button"
+        onClick={handleDownloadPDF}
+        disabled={isExporting}
+        className="w-full flex items-center justify-center gap-2 py-3 px-4 text-sm font-bold text-white rounded-xl shadow-lg transition-all transform active:scale-[0.98] cursor-pointer touch-manipulation disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
+        style={{
+          backgroundColor: invoice.primaryColor,
+          boxShadow: `0 8px 16px -4px ${invoice.primaryColor}30`,
+        }}
+      >
+        <Download className="h-4.5 w-4.5" />
+        <span>{isExporting ? 'Generating PDF…' : 'Download PDF Invoice'}</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          void handleSaveInvoice();
+        }}
+        disabled={saveStatus === 'saving'}
+        className="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-bold text-white bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 disabled:opacity-60 rounded-xl shadow-sm shadow-emerald-100 transition-all cursor-pointer touch-manipulation"
+      >
+        <Save className="h-4 w-4" />
+        <span>
+          {saveStatus === 'saving'
+            ? 'Saving…'
+            : saveStatus === 'saved'
+              ? 'Saved to history'
+              : 'Save invoice'}
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={() => handleNewBlankInvoice(true)}
+        className="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-bold bg-white active:bg-blue-50 border border-blue-200 text-blue-700 rounded-xl transition-all cursor-pointer touch-manipulation"
+      >
+        <FilePlus className="h-4 w-4" />
+        <span>New blank invoice</span>
+      </button>
+      <button
+        onClick={handlePrint}
+        className="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-bold bg-slate-50 active:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl transition-all cursor-pointer touch-manipulation"
+      >
+        <Printer className="h-4 w-4" />
+        <span>Print Document</span>
+      </button>
+      <button
+        onClick={handleShare}
+        className="lg:hidden w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-bold bg-blue-50 active:bg-blue-100 border border-blue-200 text-blue-700 rounded-xl transition-all cursor-pointer touch-manipulation"
+      >
+        <Share2 className="h-4 w-4" />
+        <span>Share Invoice</span>
+      </button>
+    </div>
+  );
+
+  const handleLoadInvoice = async (id: string) => {
+    let loaded: Invoice | null = null;
+
+    if (user) {
       try {
-        setInvoice(JSON.parse(fullStateString));
-      } catch {
-        alert('Could not read saved invoice details.');
+        loaded = await fetchInvoice(user.id, id);
+      } catch (err) {
+        console.error('Failed to load invoice from cloud:', err);
       }
-    } else {
-      alert('Invoice state could not be located in local storage.');
+    }
+
+    if (!loaded) {
+      loaded = readLocalInvoiceById(id);
+    }
+
+    if (!loaded) {
+      alert('Invoice could not be found.');
+      return;
+    }
+
+    if (draftSaveTimer.current) {
+      clearTimeout(draftSaveTimer.current);
+      draftSaveTimer.current = null;
+    }
+
+    const branding = recoverBrandingFromStorage();
+    const normalized = applyBranding(normalizeLoadedInvoice(loaded), branding);
+    writeLocalDraft(normalized);
+    setInvoice(normalized);
+
+    if (user) {
+      upsertDraft(user.id, normalized).catch((err) =>
+        console.error('Failed to sync loaded draft:', err)
+      );
     }
   };
 
-  const handleDeleteInvoice = (id: string) => {
+  const handleDeleteInvoice = async (id: string) => {
     if (window.confirm('Delete this saved invoice draft? This operation cannot be undone.')) {
       setSavedList((prev) => prev.filter((item) => item.id !== id));
-      localStorage.removeItem(`invoice_full_state_${id}`);
+      if (user) {
+        try {
+          await deleteInvoiceFromDb(user.id, id);
+        } catch (err) {
+          console.error('Failed to delete invoice:', err);
+          alert('Could not delete invoice from the cloud.');
+        }
+      } else {
+        localStorage.removeItem(`invoice_full_state_${id}`);
+      }
     }
   };
 
-  const currentCalculations = calculateInvoice(invoice);
-
   return (
-    <div className="min-h-screen bg-[#f8fafc] pb-16 pt-6 px-4 md:px-8 relative selection:bg-blue-100 selection:text-blue-900">
+    <div className="min-h-screen bg-[#f8fafc] pb-16 lg:pb-16 pt-0 lg:pt-6 px-0 lg:px-8 relative selection:bg-blue-100 selection:text-blue-900 mobile-content-safe lg:mobile-content-reset">
       {isExporting && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex flex-col items-center justify-center text-white">
-          <div className="bg-slate-900 p-6 rounded-2xl shadow-xl flex flex-col items-center space-y-4 max-w-sm text-center border border-slate-800">
+          <div className="bg-slate-900 p-6 rounded-2xl shadow-xl flex flex-col items-center space-y-4 max-w-sm text-center border border-slate-800 mx-4">
             <div className="relative flex h-10 w-10">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-10 w-10 bg-blue-500 items-center justify-center">
@@ -305,13 +493,40 @@ export function InvoiceApp() {
             </div>
             <div>
               <p className="font-bold text-sm tracking-tight">Generating PDF Invoice</p>
-              <p className="text-xs text-gray-400 mt-1">Rendering high-resolution vector layers and embedding styling assets...</p>
+              <p className="text-xs text-gray-400 mt-1">Rendering high-resolution layers...</p>
             </div>
           </div>
         </div>
       )}
 
-      <header className="max-w-7xl mx-auto mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 no-print border-b border-gray-100 pb-5">
+      {/* Mobile header */}
+      <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-100 no-print mobile-header-safe">
+        <div className="flex items-center justify-between px-4 py-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-9 w-9 rounded-xl bg-blue-600 flex items-center justify-center font-extrabold text-white shadow-md shadow-blue-200 shrink-0">
+              <span className="italic text-base">iG</span>
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-sm font-extrabold text-slate-800 tracking-tight truncate">
+                {invoice.title} #{invoice.number}
+              </h1>
+              <p className="text-[10px] text-gray-500 truncate">Tap fields to edit</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0 pl-3">
+            <div className="text-right">
+              <span className="text-[10px] text-gray-400 block font-medium">Balance Due</span>
+              <span className="font-extrabold text-sm text-gray-800">
+                {formatCurrency(currentCalculations.balanceDue, invoice.currencySymbol, invoice.currencyCode)}
+              </span>
+            </div>
+            <AppSwitcher />
+          </div>
+        </div>
+      </header>
+
+      {/* Desktop header */}
+      <header className="hidden lg:flex max-w-7xl mx-auto mb-6 flex-col sm:flex-row sm:items-center sm:justify-between gap-4 no-print border-b border-gray-100 pb-5 px-0">
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-xl bg-blue-600 flex items-center justify-center font-extrabold text-white shadow-md shadow-blue-200">
             <span className="italic text-lg">iG</span>
@@ -325,7 +540,9 @@ export function InvoiceApp() {
           </div>
         </div>
 
-        <div className="flex items-center gap-4 bg-white border border-gray-200/60 p-2.5 rounded-xl text-xs shadow-xs">
+        <div className="flex items-center gap-3">
+          <AppSwitcher />
+          <div className="flex items-center gap-4 bg-white border border-gray-200/60 p-2.5 rounded-xl text-xs shadow-xs">
           <div className="pr-4 border-r border-gray-100">
             <span className="text-gray-400 block mb-0.5 font-medium">Draft Title</span>
             <span className="font-bold text-gray-700">{invoice.title} #{invoice.number}</span>
@@ -333,14 +550,90 @@ export function InvoiceApp() {
           <div>
             <span className="text-gray-400 block mb-0.5 font-medium">Balance Due</span>
             <span className="font-extrabold text-gray-800">
-              {invoice.currencySymbol}
-              {currentCalculations.balanceDue.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+              {formatCurrency(currentCalculations.balanceDue, invoice.currencySymbol, invoice.currencyCode)}
             </span>
+          </div>
           </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      {/* Mobile: tabbed screens */}
+      <div className="lg:hidden no-print">
+        {mobileScreen === 'invoice' && (
+          <div className="px-3 pt-3 space-y-3">
+            <div className="bg-blue-50/50 border border-blue-100/50 rounded-xl p-3 text-xs text-blue-800 flex items-start gap-2">
+              <Info className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" />
+              <span>
+                <strong>WYSIWYG:</strong> Tap any label or field to edit it directly on the invoice.
+              </span>
+            </div>
+            <InvoiceSheet invoice={invoice} onChange={handleInvoiceChange} innerRef={invoiceRef} />
+            <div className="p-4 bg-white rounded-xl border border-gray-100 shadow-sm">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Export</h3>
+              {primaryActions}
+            </div>
+          </div>
+        )}
+
+        {mobileScreen === 'settings' && (
+          <div className="px-3 pt-3 pb-4">
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+              <h2 className="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <Settings className="h-4 w-4 text-blue-500" />
+                Format Settings
+              </h2>
+              <TemplateSettings invoice={invoice} onChange={handleInvoiceChange} onReset={handleReset} onLoadSample={handleLoadSample} />
+            </div>
+          </div>
+        )}
+
+        {mobileScreen === 'drafts' && (
+          <div className="px-3 pt-3 pb-4">
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+              <h2 className="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <History className="h-4 w-4 text-blue-500" />
+                My Drafts ({savedList.length})
+              </h2>
+              <InvoiceHistory
+                currentInvoice={invoice}
+                onLoadInvoice={(id) => {
+                  handleLoadInvoice(id);
+                  setMobileScreen('invoice');
+                }}
+                onSaveInvoice={handleSaveInvoice}
+                onNewInvoice={() => handleNewBlankInvoice(true)}
+                savedList={savedList}
+                onDeleteInvoice={handleDeleteInvoice}
+              />
+            </div>
+          </div>
+        )}
+
+        {mobileScreen === 'more' && (
+          <div className="px-3 pt-3 pb-4 space-y-4">
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+              <h2 className="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <HelpCircle className="h-4 w-4 text-blue-500" />
+                Guide & Tips
+              </h2>
+              {guideContent}
+            </div>
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+              <button
+                onClick={handleLoadSample}
+                className="w-full py-2.5 text-xs font-bold text-blue-700 bg-blue-50 active:bg-blue-100 rounded-xl border border-blue-100 touch-manipulation"
+              >
+                Reset to Demo Data
+              </button>
+            </div>
+          </div>
+        )}
+
+        <MobileNav active={mobileScreen} onChange={setMobileScreen} draftCount={savedList.length} />
+      </div>
+
+      {/* Desktop: two-column layout */}
+      <main className="hidden lg:grid max-w-7xl mx-auto grid-cols-1 lg:grid-cols-12 gap-8 items-start px-0">
         <div className="lg:col-span-8 space-y-4">
           <div className="no-print bg-blue-50/50 border border-blue-100/50 rounded-xl p-3 px-4 text-xs text-blue-800 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -362,26 +655,7 @@ export function InvoiceApp() {
         <div className="lg:col-span-4 space-y-6 no-print">
           <div className="p-5 bg-white rounded-xl border border-gray-100 shadow-sm space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">Primary Actions</h3>
-            <div className="space-y-2.5">
-              <button
-                onClick={handleDownloadPDF}
-                className="w-full flex items-center justify-center gap-2 py-3 px-4 text-sm font-bold text-white rounded-xl shadow-lg transition-all transform hover:-translate-y-0.5 cursor-pointer"
-                style={{
-                  backgroundColor: invoice.primaryColor,
-                  boxShadow: `0 8px 16px -4px ${invoice.primaryColor}30`,
-                }}
-              >
-                <Download className="h-4.5 w-4.5 animate-bounce-slow" />
-                <span>Download PDF Invoice</span>
-              </button>
-              <button
-                onClick={handlePrint}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-bold bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl transition-all cursor-pointer"
-              >
-                <Printer className="h-4 w-4" />
-                <span>Print Document</span>
-              </button>
-            </div>
+            {primaryActions}
           </div>
 
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
@@ -421,6 +695,7 @@ export function InvoiceApp() {
                       currentInvoice={invoice}
                       onLoadInvoice={handleLoadInvoice}
                       onSaveInvoice={handleSaveInvoice}
+                      onNewInvoice={() => handleNewBlankInvoice(true)}
                       savedList={savedList}
                       onDeleteInvoice={handleDeleteInvoice}
                     />
@@ -433,25 +708,8 @@ export function InvoiceApp() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.15 }}
-                    className="space-y-4 text-xs text-gray-600 leading-relaxed"
                   >
-                    <div className="p-3.5 bg-yellow-50/50 rounded-xl border border-yellow-100/60 text-yellow-800 space-y-1.5">
-                      <h4 className="font-bold flex items-center gap-1">
-                        <Sparkles className="h-3.5 w-3.5 text-yellow-600" />
-                        <span>Localization Secret</span>
-                      </h4>
-                      <p>
-                        Translate your entire invoice with ease. Standard labels on the sheet page (e.g. &quot;Bill To&quot;, &quot;Date&quot;) can be modified by typing directly on them.
-                      </p>
-                    </div>
-                    <div className="space-y-2">
-                      <h4 className="font-bold text-gray-700">Helpful Shortcuts & Tips</h4>
-                      <ul className="list-disc pl-4 space-y-2">
-                        <li><strong>Auto-Save:</strong> The current draft is automatically saved so you won&apos;t lose changes if you reload your browser tab.</li>
-                        <li><strong>Branded Styling:</strong> Pick colors from the color palette to apply bespoke theme accents on headers, active values, and subtotal borders.</li>
-                        <li><strong>Images:</strong> Click the <em>&quot;Add Your Logo&quot;</em> panel to embed your corporate branding assets.</li>
-                      </ul>
-                    </div>
+                    {guideContent}
                   </motion.div>
                 )}
               </AnimatePresence>

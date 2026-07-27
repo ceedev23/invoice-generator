@@ -1,12 +1,13 @@
 import React from 'react';
 import { Invoice, SavedInvoiceListItem } from '@/lib/types';
 import { calculateInvoice } from '@/lib/utils';
-import { History, Save, Trash2, Calendar, User, ArrowUpRight } from 'lucide-react';
+import { History, Save, Trash2, Calendar, User, ArrowUpRight, FilePlus } from 'lucide-react';
 
 interface InvoiceHistoryProps {
   currentInvoice: Invoice;
   onLoadInvoice: (id: string) => void;
   onSaveInvoice: () => void;
+  onNewInvoice?: () => void;
   savedList: SavedInvoiceListItem[];
   onDeleteInvoice: (id: string) => void;
 }
@@ -15,6 +16,7 @@ export function InvoiceHistory({
   currentInvoice,
   onLoadInvoice,
   onSaveInvoice,
+  onNewInvoice,
   savedList,
   onDeleteInvoice,
 }: InvoiceHistoryProps) {
@@ -29,15 +31,25 @@ export function InvoiceHistory({
           <span>Save Current Invoice</span>
         </div>
         <p className="text-xs text-gray-400 leading-normal">
-          Save this document as a template or draft in your browser's local storage. This lets you reload or edit it later.
+          Save this document as a template or draft in your browser&apos;s local storage. This lets you reload or edit it later.
         </p>
         <button
           onClick={onSaveInvoice}
           className="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white rounded-lg shadow-sm shadow-emerald-100 transition-all cursor-pointer"
         >
           <Save className="h-4 w-4" />
-          <span>Save Current to History</span>
+          <span>Save invoice</span>
         </button>
+        {onNewInvoice && (
+          <button
+            type="button"
+            onClick={onNewInvoice}
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold bg-white hover:bg-blue-50 active:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg transition-all cursor-pointer"
+          >
+            <FilePlus className="h-4 w-4" />
+            <span>New blank invoice</span>
+          </button>
+        )}
       </div>
 
       {/* History List */}
@@ -52,7 +64,7 @@ export function InvoiceHistory({
             <p className="text-xs text-gray-400 italic">No saved invoices found in your browser history.</p>
           </div>
         ) : (
-          <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+          <div className="space-y-2.5 max-h-[50vh] sm:max-h-[300px] overflow-y-auto pr-1">
             {savedList.map((item) => {
               // Extract a clean short name from the billing destination
               const clientLine = item.to.split('\n')[0] || 'Unknown Client';

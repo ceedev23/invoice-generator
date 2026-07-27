@@ -3,6 +3,8 @@ export interface InvoiceItem {
   name: string;
   quantity: number;
   rate: number;
+  /** When true, line total is `rate` only (no quantity × rate). */
+  amountOnly?: boolean;
 }
 
 export type DiscountType = 'percentage' | 'fixed';
