@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { Invoice, SavedInvoiceListItem } from '@/lib/types';
 import {
   createBlankInvoice,
@@ -495,9 +496,13 @@ export function InvoiceApp() {
       <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-100 no-print mobile-header-safe">
         <div className="flex items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-9 w-9 rounded-xl bg-blue-600 flex items-center justify-center font-extrabold text-white shadow-md shadow-blue-200 shrink-0">
+            <Link
+              href="/"
+              className="h-9 w-9 rounded-xl bg-blue-600 flex items-center justify-center font-extrabold text-white shadow-md shadow-blue-200 shrink-0 hover:bg-blue-700 transition-colors"
+              aria-label="Back to home"
+            >
               <span className="italic text-base">iG</span>
-            </div>
+            </Link>
             <div className="min-w-0">
               <h1 className="text-sm font-extrabold text-slate-800 tracking-tight truncate">
                 {invoice.title} #{invoice.number}
@@ -520,9 +525,13 @@ export function InvoiceApp() {
       {/* Desktop header */}
       <header className="hidden lg:flex max-w-7xl mx-auto mb-6 flex-col sm:flex-row sm:items-center sm:justify-between gap-4 no-print border-b border-gray-100 pb-5 px-0">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-blue-600 flex items-center justify-center font-extrabold text-white shadow-md shadow-blue-200">
+          <Link
+            href="/"
+            className="h-10 w-10 rounded-xl bg-blue-600 flex items-center justify-center font-extrabold text-white shadow-md shadow-blue-200 hover:bg-blue-700 transition-colors"
+            aria-label="Back to home"
+          >
             <span className="italic text-lg">iG</span>
-          </div>
+          </Link>
           <div>
             <h1 className="text-lg font-extrabold text-slate-800 tracking-tight">
               Invoice Generator

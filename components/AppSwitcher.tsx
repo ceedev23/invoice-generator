@@ -9,7 +9,7 @@ import { AuthButton } from '@/components/auth-button';
 import { useAuth } from '@/components/auth-provider';
 
 const apps = [
-  { href: '/', label: 'Time Tracker', icon: Clock, match: (path: string) => path === '/' },
+  { href: '/tracker', label: 'Time Tracker', icon: Clock, match: (path: string) => path.startsWith('/tracker') },
   { href: '/invoice', label: 'Invoices', icon: FileText, match: (path: string) => path.startsWith('/invoice') },
 ] as const;
 

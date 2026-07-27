@@ -3,13 +3,16 @@ import './globals.css';
 import { AuthProvider } from '@/components/auth-provider';
 
 export const metadata: Metadata = {
-  title: 'Time Tracker',
-  description: 'Log your work hours with automatic date and time stamps.',
-  applicationName: 'Time Tracker',
+  title: {
+    default: 'Invoice Generator & Time Tracker',
+    template: '%s | Invoice Generator',
+  },
+  description: 'Create professional invoices, track billable hours, and export PDFs.',
+  applicationName: 'Invoice Generator',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Time Tracker',
+    title: 'Invoice Generator',
   },
   formatDetection: {
     telephone: false,

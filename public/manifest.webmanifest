@@ -1,7 +1,7 @@
 {
-  "name": "Time Tracker",
-  "short_name": "Hours",
-  "description": "Log your work hours with automatic date and time stamps.",
+  "name": "Invoice Generator",
+  "short_name": "iG",
+  "description": "Create invoices, track billable hours, and export PDFs.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f8fafc",

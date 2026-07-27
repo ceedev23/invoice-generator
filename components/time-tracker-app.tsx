@@ -362,9 +362,13 @@ export function TimeTrackerApp() {
       <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-100 mobile-header-safe">
         <div className="flex items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-9 w-9 rounded-xl bg-blue-600 flex items-center justify-center shadow-md shadow-blue-200 shrink-0">
+            <Link
+              href="/"
+              className="h-9 w-9 rounded-xl bg-blue-600 flex items-center justify-center shadow-md shadow-blue-200 shrink-0 hover:bg-blue-700 transition-colors"
+              aria-label="Back to home"
+            >
               <Clock className="h-4.5 w-4.5 text-white" />
-            </div>
+            </Link>
             <div className="min-w-0">
               <h1 className="text-sm font-extrabold text-slate-800 tracking-tight">Time Tracker</h1>
               <p className="text-[10px] text-gray-500 truncate tabular-nums">{formatLiveClock(now)}</p>
@@ -383,9 +387,13 @@ export function TimeTrackerApp() {
       {/* Desktop header */}
       <header className="hidden lg:flex max-w-4xl mx-auto mb-8 flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gray-100 pb-5">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-md shadow-blue-200">
+          <Link
+            href="/"
+            className="h-10 w-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-md shadow-blue-200 hover:bg-blue-700 transition-colors"
+            aria-label="Back to home"
+          >
             <Clock className="h-5 w-5 text-white" />
-          </div>
+          </Link>
           <div>
             <h1 className="text-lg font-extrabold text-slate-800 tracking-tight">Time Tracker</h1>
             <p className="text-xs text-gray-500 tabular-nums">{formatLiveClock(now)}</p>

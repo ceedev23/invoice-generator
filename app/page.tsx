@@ -1,5 +1,12 @@
-import { TimeTrackerApp } from '@/components/time-tracker-app';
+import type { Metadata } from 'next';
+import { LandingPage } from '@/components/landing-page';
+
+export const metadata: Metadata = {
+  title: 'Invoice Generator & Time Tracker',
+  description:
+    'Create professional invoices, track billable hours, and export PDFs. Optional cloud sync included.',
+};
 
 export default function Home() {
-  return <TimeTrackerApp />;
+  return <LandingPage />;
 }
