@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Clock, Plus } from 'lucide-react';
 import { formatDate, formatLiveClock, parseDateInput, parseHoursInput, parseHourlyRateInput, toDateInputValue } from '@/lib/time-utils';
 import { getStoredHourlyRate, saveHourlyRate } from '@/lib/invoice-from-time';
+import { useAuth } from '@/components/auth-provider';
 
 interface TimeEntryFormProps {
   onSubmit: (
@@ -18,6 +19,7 @@ interface TimeEntryFormProps {
 const QUICK_HOURS = [4, 6, 8];
 
 export function TimeEntryForm({ onSubmit }: TimeEntryFormProps) {
+  const { user } = useAuth();
   const [hoursInput, setHoursInput] = useState('');
   const [clientName, setClientName] = useState('');
   const [description, setDescription] = useState('');
@@ -68,7 +70,7 @@ export function TimeEntryForm({ onSubmit }: TimeEntryFormProps) {
     }
 
     setError('');
-    saveHourlyRate(hourlyRate);
+    saveHourlyRate(hourlyRate, user?.id ?? null);
     onSubmit(hours, clientName, description, hourlyRate, recordedAt);
     setHoursInput('');
     setClientName('');

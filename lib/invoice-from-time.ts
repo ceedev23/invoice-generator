@@ -20,6 +20,7 @@ import {
   SAVED_LIST_KEY,
 } from '@/lib/invoice-load';
 import { upsertDraft, saveInvoice, fetchInvoice, deleteInvoice } from '@/lib/supabase/invoices';
+import { upsertProfile } from '@/lib/supabase/profiles';
 
 export const HOURLY_RATE_KEY = 'time_tracker_hourly_rate';
 
@@ -30,9 +31,15 @@ export function getStoredHourlyRate(): number | null {
   return !Number.isNaN(parsed) && parsed > 0 ? parsed : null;
 }
 
-export function saveHourlyRate(rate: number): void {
+export function saveHourlyRate(rate: number, userId?: string | null): void {
   if (typeof window === 'undefined') return;
   localStorage.setItem(HOURLY_RATE_KEY, String(rate));
+
+  if (userId) {
+    upsertProfile(userId, { hourlyRate: rate }).catch((err) =>
+      console.error('Failed to sync hourly rate:', err)
+    );
+  }
 }
 
 function clientNameToSlug(name: string): string {

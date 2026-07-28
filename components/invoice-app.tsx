@@ -14,7 +14,8 @@ import {
   applyBranding,
   normalizeLoadedInvoice,
   recoverBrandingFromStorage,
-  saveBusinessProfile,
+  buildProfileFromInvoice,
+  cacheProfileLocally,
 } from '@/lib/storage';
 import {
   mergeSavedLists,
@@ -34,7 +35,10 @@ import {
   deleteInvoice as deleteInvoiceFromDb,
 } from '@/lib/supabase/invoices';
 import { fetchProfile, upsertProfile } from '@/lib/supabase/profiles';
+import { reconcileLocalDataToSupabase } from '@/lib/supabase/reconcile';
+import { HOURLY_RATE_KEY } from '@/lib/invoice-from-time';
 import { useAuth } from '@/components/auth-provider';
+import { AUTH_SIGNED_OUT_EVENT } from '@/lib/clear-local-data';
 import { InvoiceSheet } from '@/components/InvoiceSheet';
 import { TemplateSettings } from '@/components/TemplateSettings';
 import { InvoiceHistory } from '@/components/InvoiceHistory';
@@ -56,6 +60,7 @@ export function InvoiceApp() {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const invoiceRef = useRef<HTMLDivElement | null>(null);
   const draftSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const profileSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const invoiceForSaveRef = useRef(invoice);
   const userForSaveRef = useRef(user);
   const handledNewParam = useRef(false);
@@ -69,6 +74,16 @@ export function InvoiceApp() {
   }, []);
 
   useEffect(() => {
+    function onSignedOut() {
+      setInvoice(createBlankInvoice());
+      setSavedList([]);
+    }
+
+    window.addEventListener(AUTH_SIGNED_OUT_EVENT, onSignedOut);
+    return () => window.removeEventListener(AUTH_SIGNED_OUT_EVENT, onSignedOut);
+  }, []);
+
+  useEffect(() => {
     if (authLoading) return;
 
     let cancelled = false;
@@ -76,6 +91,7 @@ export function InvoiceApp() {
     async function load() {
       if (user) {
         try {
+          await reconcileLocalDataToSupabase(user.id);
           const [cloudDraftResult, cloudList, profile] = await withTimeout(
             Promise.all([
               fetchDraft(user.id),
@@ -87,6 +103,13 @@ export function InvoiceApp() {
           );
           if (cancelled) return;
 
+          if (profile) {
+            cacheProfileLocally(profile);
+            if (profile.hourlyRate) {
+              localStorage.setItem(HOURLY_RATE_KEY, String(profile.hourlyRate));
+            }
+          }
+
           const branding = profile ?? recoverBrandingFromStorage();
           const loaded = resolveInitialInvoice(
             cloudDraftResult.invoice,
@@ -94,7 +117,7 @@ export function InvoiceApp() {
             branding
           );
           setInvoice(loaded);
-          setSavedList(mergeSavedLists(cloudList, readLocalSavedList()));
+          setSavedList(cloudList);
         } catch (err) {
           console.error('Failed to load from Supabase:', err);
           if (!cancelled) loadFromLocal();
@@ -111,7 +134,7 @@ export function InvoiceApp() {
   }, [user, authLoading, loadFromLocal]);
 
   useEffect(() => {
-    if (authLoading || !hydrated) return;
+    if (authLoading || !hydrated || user) return;
 
     function refreshFromLocalDraft() {
       const { invoice: localDraft, updatedAt: localUpdatedAt } = readLocalDraft();
@@ -141,20 +164,29 @@ export function InvoiceApp() {
       window.removeEventListener('focus', refreshFromLocalDraft);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [authLoading, hydrated]);
+  }, [authLoading, hydrated, user]);
 
   useEffect(() => {
-    if (!hydrated || !invoice) return;
-    if (invoice.logo || invoice.from.trim()) {
-      const profile = { logo: invoice.logo, from: invoice.from };
-      saveBusinessProfile(profile);
-      if (user) {
-        upsertProfile(user.id, profile).catch((err) =>
-          console.error('Failed to save profile:', err)
-        );
+    if (!hydrated || !invoice || !user) return;
+
+    const profile = buildProfileFromInvoice(invoice);
+    cacheProfileLocally(profile);
+
+    if (profileSaveTimer.current) clearTimeout(profileSaveTimer.current);
+    profileSaveTimer.current = setTimeout(() => {
+      profileSaveTimer.current = null;
+      upsertProfile(user.id, profile).catch((err) =>
+        console.error('Failed to save profile:', err)
+      );
+    }, 800);
+
+    return () => {
+      if (profileSaveTimer.current) {
+        clearTimeout(profileSaveTimer.current);
+        profileSaveTimer.current = null;
       }
-    }
-  }, [invoice?.logo, invoice?.from, hydrated, invoice, user]);
+    };
+  }, [invoice, hydrated, user]);
 
   useEffect(() => {
     if (!hydrated || !invoice) return;
@@ -460,6 +492,7 @@ export function InvoiceApp() {
   const handleDeleteInvoice = async (id: string) => {
     if (window.confirm('Delete this saved invoice draft? This operation cannot be undone.')) {
       setSavedList((prev) => prev.filter((item) => item.id !== id));
+      localStorage.removeItem(`invoice_full_state_${id}`);
       if (user) {
         try {
           await deleteInvoiceFromDb(user.id, id);
@@ -467,8 +500,6 @@ export function InvoiceApp() {
           console.error('Failed to delete invoice:', err);
           alert('Could not delete invoice from the cloud.');
         }
-      } else {
-        localStorage.removeItem(`invoice_full_state_${id}`);
       }
     }
   };

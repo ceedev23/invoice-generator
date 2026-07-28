@@ -11,7 +11,8 @@ import {
 } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { getSupabase } from '@/lib/supabase/client';
-import { migrateLocalDataToSupabase } from '@/lib/supabase/migrate';
+import { migrateLocalDataToSupabase } from '@/lib/supabase/reconcile';
+import { handleAuthSignedOut } from '@/lib/clear-local-data';
 
 interface AuthContextValue {
   user: User | null;
@@ -85,7 +86,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        handleAuthSignedOut();
+      }
       setUser(session?.user ?? null);
     });
 

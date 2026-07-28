@@ -8,6 +8,8 @@ create table public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   logo text,
   from_address text not null default '',
+  hourly_rate numeric(10, 2) check (hourly_rate is null or hourly_rate > 0),
+  style_defaults jsonb,
   updated_at timestamptz not null default now()
 );
 
