@@ -172,3 +172,12 @@ create policy "Users manage own invoices"
   for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+-- Privileges — signed-in users use the "authenticated" role via JWT
+-- ---------------------------------------------------------------------------
+grant usage on schema public to authenticated, service_role;
+
+grant select, insert, update, delete on table public.profiles to authenticated, service_role;
+grant select, insert, update, delete on table public.time_entries to authenticated, service_role;
+grant select, insert, update, delete on table public.invoices to authenticated, service_role;
+grant select, insert, update, delete on table public.rate_limits to service_role;

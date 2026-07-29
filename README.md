@@ -53,8 +53,9 @@ See [mobile/README.md](mobile/README.md) for Expo setup instructions.
 
 In [Supabase Dashboard](https://supabase.com/dashboard) → your project → **SQL Editor**, run these in order:
 
-1. **`supabase/schema.sql`** — creates `profiles`, `time_entries`, `invoices`, RLS policies, and rate-limit function. **Run this first** if you see `relation "public.profiles" does not exist`.
-2. **`supabase/rate-limits.sql`** — only if auth rate limiting is not set up yet (safe to re-run if unsure).
-3. **`supabase/profile-preferences.sql`** — **skip** on a fresh install; only needed if you ran an older `schema.sql` before `hourly_rate` / `style_defaults` were added.
+1. **`supabase/schema.sql`** — creates `profiles`, `time_entries`, `invoices`, RLS policies, and table grants. **Run this first** if you see `relation "public.profiles" does not exist`.
+2. **`supabase/repair-cloud-sync.sql`** — run if sign-in works but saves fail with `permission denied for table` or `hourly_rate does not exist` (adds columns + grants on an existing database).
+3. **`supabase/rate-limits.sql`** — only if auth rate limiting is not set up yet (safe to re-run if unsure).
+4. **`supabase/profile-preferences.sql`** — **skip** on a fresh install; only needed if you ran an older `schema.sql` before `hourly_rate` / `style_defaults` were added (use `repair-cloud-sync.sql` instead).
 
 After running `schema.sql`, confirm in **Table Editor** that you see `profiles`, `time_entries`, and `invoices`.
