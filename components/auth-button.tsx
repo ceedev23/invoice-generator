@@ -187,7 +187,10 @@ export function AuthButton({ variant = 'button', onMenuAction }: AuthButtonProps
               </label>
               <input
                 id="auth-email"
+                name="email"
                 type="email"
+                autoComplete="username"
+                spellCheck={false}
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -202,7 +205,9 @@ export function AuthButton({ variant = 'button', onMenuAction }: AuthButtonProps
               </label>
               <input
                 id="auth-password"
+                name="password"
                 type="password"
+                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                 required
                 minLength={6}
                 value={password}
