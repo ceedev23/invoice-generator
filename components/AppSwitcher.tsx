@@ -4,11 +4,12 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { createPortal } from 'react-dom';
-import { Clock, FileText, Menu, X } from 'lucide-react';
+import { Wallet, Clock, FileText, Menu, X } from 'lucide-react';
 import { AuthButton } from '@/components/auth-button';
 import { useAuth } from '@/components/auth-provider';
 
 const apps = [
+  { href: '/agency', label: 'Agency pay', icon: Wallet, match: (path: string) => path === '/agency' },
   { href: '/tracker', label: 'Time Tracker', icon: Clock, match: (path: string) => path.startsWith('/tracker') },
   { href: '/invoice', label: 'Invoices', icon: FileText, match: (path: string) => path.startsWith('/invoice') },
 ] as const;
@@ -26,6 +27,7 @@ function InlineAppSwitcher() {
         return (
           <Link
             key={href}
+            aria-label={label}
             href={href}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors touch-manipulation ${
               isActive
@@ -114,6 +116,7 @@ function MobileAppMenu() {
                 return (
                   <Link
                     key={href}
+                    aria-label={label}
                     href={href}
                     onClick={closeMenu}
                     className={`flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors touch-manipulation ${
@@ -142,7 +145,7 @@ function MobileAppMenu() {
 }
 
 export function AppSwitcher() {
-  const { user, loading } = useAuth();
+  const { loading } = useAuth();
 
   if (loading) {
     return <div className="h-9 w-9 rounded-xl bg-gray-100 animate-pulse" aria-hidden />;
@@ -155,7 +158,7 @@ export function AppSwitcher() {
       </div>
 
       <div className="lg:hidden">
-        {user ? <MobileAppMenu /> : <InlineAppSwitcher />}
+        <MobileAppMenu />
       </div>
     </>
   );

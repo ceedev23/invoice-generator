@@ -1,0 +1,26 @@
+# Project goal
+Support invoicing and separate agency employee timesheets with weekly take-home estimates.
+
+## What is completed
+Integrated develop through ff136d3 on feature/agency-timesheets. Added /agency, navigation, weekly local storage, printable statements, payroll estimates, optional deductions and seven payroll tests.
+
+## What is in progress
+Web build, seven payroll tests and guest browser checks at 375 and 1280 px passed. No deployment in progress.
+
+## What is next
+Compare against agency pay stubs before relying on estimates. Verify signed-in sync separately with a configured test backend.
+
+## Constraints and limits
+Never work, commit or push to main without explicit user approval. Agency sheets are browser-only, one assignment per week start. Web only. Ontario 2026 annual averages, basic credits, no actual YTD.
+
+## Decisions made and why
+Use Ontario based on user location. Separate employee wages from billable hours to prevent duplicate invoices. Use configurable deductions because benefits and withholding vary.
+
+## Open questions
+Unknown agency rules for premiums, vacation and deductions. Unknown need for native Expo support and cloud storage of employee records.
+
+## Files changed in the last chunk
+PROJECT_STATE.md, README.md, package.json, components/AppSwitcher.tsx, components/landing-page.tsx, app/agency/page.tsx, app/agency/style.css, lib/agency.ts, tests/agency.test.mjs.
+
+## Current chunk and total chunks
+3 of 3 for web implementation.

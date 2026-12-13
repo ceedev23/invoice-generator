@@ -39,6 +39,7 @@ export function LandingPage() {
             <Link href="/tracker" className="hover:text-gray-900 transition-colors">
               Time Tracker
             </Link>
+            <Link href="/agency" className="hover:text-gray-900 transition-colors">Agency pay</Link>
           </nav>
 
           <AuthButton />
@@ -54,7 +55,7 @@ export function LandingPage() {
             Create invoices and track billable hours in one place
           </h1>
           <p className="mt-4 text-base sm:text-lg text-gray-500 max-w-xl mx-auto leading-relaxed">
-            A simple toolkit for freelancers and small teams — customize your invoices, log your hours, and export PDFs when you&apos;re ready to send.
+            Create client invoices, log billable time or estimate your weekly take-home pay as an agency employee.
           </p>
 
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -72,6 +73,7 @@ export function LandingPage() {
               <Clock className="h-4 w-4" />
               Track Time
             </Link>
+            <Link href="/agency" className="w-full sm:w-auto inline-flex justify-center px-6 py-3 rounded-xl bg-white text-gray-700 text-sm font-semibold border border-gray-200 hover:bg-gray-50">Estimate agency pay</Link>
           </div>
         </section>
 

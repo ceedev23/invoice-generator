@@ -1,0 +1,78 @@
+.agency {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.agency section {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: clamp(14px, 2vw, 22px);
+  box-shadow: 0 2px 5px #0f172a05;
+}
+.agency h3 {
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.agency section p {
+  color: #475569;
+  font-size: 13px;
+  margin: 12px 0;
+  line-height: 1.55;
+}
+.agency main label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  min-width: 0;
+}
+.agency main :is(input:not([type='checkbox']), select, button) {
+  background: white;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 8px;
+  min-height: 42px;
+}
+.agency main :is(input:not([type='checkbox']), select) {
+  width: 100%;
+  min-width: 0;
+  display: block;
+  margin-top: 5px;
+  color: #0f172a;
+  font-weight: 500;
+  font-size: 16px;
+}
+.agency main button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  font-weight: 600;
+  color: #1d4ed8;
+}
+.agency main button:hover {
+  background: #eff6ff;
+}
+.agency main button.primary {
+  background: #1d4ed8;
+  color: white;
+  border: 0;
+  padding: 10px 14px;
+}
+.agency a {
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+@media print {
+  .agency main button,
+  .agency .no-print {
+    display: none !important;
+  }
+  .agency aside {
+    position: static;
+  }
+  .agency * {
+    print-color-adjust: exact;
+  }
+}
