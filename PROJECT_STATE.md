@@ -31,3 +31,14 @@ PROJECT_STATE.md, README.md, package.json, components/AppSwitcher.tsx, component
 - Checks — Seven payroll tests passed. Browser checks covered 320, 375, 768 and 1280 px, including schedule creation and adjusting vacation pay.
 - Next — Verify the feature preview. Signed-in cloud sync and native Expo screens remain outside this UI change. Production and main remain untouched.
 - Changed files — PROJECT_STATE.md, app/agency/page.tsx, app/agency/style.css, app/globals.css, app/layout.tsx, components/AppSwitcher.tsx, components/invoice-app.tsx, components/landing-page.tsx, components/time-tracker-app.tsx, package.json and package-lock.json.
+
+## Functional review follow-up
+- Project goal — Protect invoice accuracy, preserve drafts and verify the app across web and Expo.
+- Completed — Fixed duration parsing, invoice grouping and rounding, draft restoration, rate handling, exports, sign-in UI, profile patching and mobile build dependencies. See QA.md.
+- In progress — No active code changes pending. Live cloud and physical device verification remain open.
+- Next — Validate two-user sync on isolated Supabase and device sharing. Compare agency estimates to real pay stubs.
+- Constraints — Feature branch only. No changes to main or production. No live test credentials supplied.
+- Decisions — Preserve custom numbers, separate different clients, prompt before fallback rates, keep time entries at two decimal hours to match storage.
+- Open questions — Unknown whether any historical logs need manual corrections.
+- Files changed — QA.md, PROJECT_STATE.md, package manifests and lockfiles, tests/billing.test.mjs, agency page, invoice, tracker and auth components, time and billing helpers, PDF modules, profile reconciliation, Expo invoice context and templates, Supabase check scripts.
+- Current chunk and total chunks — 1 of 1 for this review.

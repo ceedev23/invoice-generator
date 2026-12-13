@@ -73,16 +73,17 @@ export const createEmptyItem = (amountOnly = false): InvoiceItem => ({
   amountOnly,
 });
 
-export const getItemLineTotal = (item: InvoiceItem): number => {
-  if (item.amountOnly) return item.rate;
-  return item.quantity * item.rate;
-};
+// Round at the displayed line level so rows and totals agree.
+const cents = (value: number) => Math.sign(value) * Math.round(Math.abs(value) * 100 + 1e-8);
+
+export const getItemLineTotal = (item: InvoiceItem): number =>
+  cents(item.amountOnly ? item.rate : item.quantity * item.rate) / 100;
 
 /** Blank invoice for manual entry (no time-tracker hours required). */
 export const createBlankInvoice = (): Invoice => {
   const date = getTodayDateString();
-  const due = new Date(`${date}T12:00:00`);
-  due.setDate(due.getDate() + 30);
+  const due = new Date(`${date}T00:00:00Z`);
+  due.setUTCDate(due.getUTCDate() + 30);
   const dueDate = due.toISOString().split('T')[0];
 
   return {
@@ -133,40 +134,19 @@ export interface InvoiceCalculations {
 }
 
 export const calculateInvoice = (invoice: Invoice): InvoiceCalculations => {
-  const subtotal = invoice.items.reduce((sum, item) => sum + getItemLineTotal(item), 0);
-  
-  let discountAmount = 0;
-  if (invoice.showDiscount && invoice.discountValue > 0) {
-    if (invoice.discountType === 'percentage') {
-      discountAmount = subtotal * (invoice.discountValue / 100);
-    } else {
-      discountAmount = invoice.discountValue;
-    }
-  }
-  
-  const subtotalAfterDiscount = Math.max(0, subtotal - discountAmount);
-  
-  let taxAmount = 0;
-  if (invoice.showTax && invoice.taxValue > 0) {
-    if (invoice.taxType === 'percentage') {
-      taxAmount = subtotalAfterDiscount * (invoice.taxValue / 100);
-    } else {
-      taxAmount = invoice.taxValue;
-    }
-  }
-  
-  const shipping = invoice.showShipping ? invoice.shippingValue : 0;
-  const total = parseFloat((subtotalAfterDiscount + taxAmount + shipping).toFixed(2));
-  
-  const paid = invoice.showAmountPaid ? invoice.amountPaid : 0;
-  const balanceDue = parseFloat((total - paid).toFixed(2));
-  
+  const subtotal = invoice.items.reduce((sum, item) => sum + cents(getItemLineTotal(item)), 0);
+  const adjustment = (base: number, value: number, type: string) =>
+    type === 'percentage' ? cents((base / 100) * (value / 100)) : cents(value);
+  const discount = invoice.showDiscount && invoice.discountValue > 0
+    ? Math.min(Math.max(0, subtotal), adjustment(subtotal, invoice.discountValue, invoice.discountType)) : 0;
+  const taxable = Math.max(0, subtotal - discount);
+  const tax = invoice.showTax && invoice.taxValue > 0
+    ? adjustment(taxable, invoice.taxValue, invoice.taxType) : 0;
+  const total = taxable + tax + (invoice.showShipping ? cents(invoice.shippingValue) : 0);
+  const paid = invoice.showAmountPaid ? cents(invoice.amountPaid) : 0;
   return {
-    subtotal: parseFloat(subtotal.toFixed(2)),
-    discountAmount: parseFloat(discountAmount.toFixed(2)),
-    taxAmount: parseFloat(taxAmount.toFixed(2)),
-    total,
-    balanceDue,
+    subtotal: subtotal / 100, discountAmount: discount / 100, taxAmount: tax / 100,
+    total: total / 100, balanceDue: (total - paid) / 100,
   };
 };
 

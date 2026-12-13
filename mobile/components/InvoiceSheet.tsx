@@ -87,7 +87,8 @@ export function InvoiceSheet({ invoice, onChange }: Props) {
           />
           <View style={styles.numberRow}>
             <Text style={styles.hash}>#</Text>
-            <Text style={styles.number}>{invoice.number}</Text>
+            <TextInput style={styles.number} accessibilityLabel="Document number"
+              value={invoice.number} onChangeText={(number) => onChange({ number })} />
           </View>
         </View>
       </View>

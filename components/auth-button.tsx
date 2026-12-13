@@ -26,13 +26,13 @@ export function AuthButton({ variant = 'button', onMenuAction }: AuthButtonProps
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || variant === 'menu-item') return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prev;
     };
-  }, [open]);
+  }, [open, variant]);
 
   if (!isConfigured) return null;
 
@@ -51,6 +51,7 @@ export function AuthButton({ variant = 'button', onMenuAction }: AuthButtonProps
           setEmail('');
           setPassword('');
           setConfirmPassword('');
+          onMenuAction?.();
         }
       } else {
         if (password !== confirmPassword) {
@@ -65,8 +66,11 @@ export function AuthButton({ variant = 'button', onMenuAction }: AuthButtonProps
           setEmail('');
           setPassword('');
           setConfirmPassword('');
+          onMenuAction?.();
         }
       }
+    } catch {
+      setError('Unable to connect. Check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
@@ -83,7 +87,6 @@ export function AuthButton({ variant = 'button', onMenuAction }: AuthButtonProps
 
   const handleOpenSignIn = () => {
     setOpen(true);
-    onMenuAction?.();
   };
 
   if (loading) {
@@ -159,7 +162,7 @@ export function AuthButton({ variant = 'button', onMenuAction }: AuthButtonProps
         role="presentation"
       >
         <div
-          className="bg-white rounded-2xl shadow-xl w-full max-w-sm border border-gray-100"
+          className="bg-white rounded-2xl shadow-xl w-full max-w-sm max-h-[90dvh] overflow-y-auto border border-gray-100"
           onClick={(e) => e.stopPropagation()}
           role="dialog"
           aria-modal="true"
@@ -184,8 +187,7 @@ export function AuthButton({ variant = 'button', onMenuAction }: AuthButtonProps
 
           <form onSubmit={handleSubmit} className="p-4 space-y-3">
             <p className="text-xs text-gray-500">
-              Sign in to save invoices and logged hours to the cloud. Your local data will be
-              migrated on first sign-up.
+              Signing in syncs local invoices and billable hours to your account. Agency timesheets stay in this browser.
             </p>
 
             <div>

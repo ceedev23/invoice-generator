@@ -5,24 +5,17 @@
 import fs from 'fs';
 import { createClient } from '@supabase/supabase-js';
 
-const env = Object.fromEntries(
-  fs
-    .readFileSync('.env.local', 'utf8')
-    .split(/\r?\n/)
-    .filter((line) => line && !line.startsWith('#'))
-    .map((line) => {
-      const i = line.indexOf('=');
-      return [line.slice(0, i), line.slice(i + 1).replace(/^"|"$/g, '')];
-    })
-);
-
+if (fs.existsSync('.env.local')) process.loadEnvFile('.env.local');
+const env = process.env;
+const testEmail = env.SYNC_TEST_EMAIL;
+const testPassword = env.SYNC_TEST_PASSWORD;
+if (!testEmail || !testPassword || !env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+  throw Error('Use a test Supabase project and provide SYNC_TEST_EMAIL and SYNC_TEST_PASSWORD for a new disposable account.');
+}
 const supabase = createClient(
   env.NEXT_PUBLIC_SUPABASE_URL,
   env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 );
-
-const testEmail = `sync.test.${Date.now()}@gmail.com`;
-const testPassword = 'TestPass123!';
 
 const results = [];
 
@@ -41,6 +34,10 @@ if (signUpError || !signUpData.user) {
   process.exit(1);
 }
 
+if (!signUpData.session || !signUpData.user.identities?.length) {
+  record('test session', false, 'Use a new test account on an isolated project that returns a session at registration.');
+  process.exit(1);
+}
 const userId = signUpData.user.id;
 record('sign up', true, userId);
 
@@ -175,10 +172,13 @@ record(
   draftReadError?.message
 );
 
-// cleanup
-await supabase.from('time_entries').delete().eq('user_id', userId);
-await supabase.from('invoices').delete().eq('user_id', userId);
-await supabase.from('profiles').delete().eq('id', userId);
+// Scope cleanup to this run. The disposable Auth account remains in the test project.
+const cleanup = await Promise.all([
+  supabase.from('time_entries').delete().eq('user_id', userId).eq('id', entryId),
+  supabase.from('invoices').delete().eq('user_id', userId).in('id', [invoiceId, '__draft__']),
+  supabase.from('profiles').delete().eq('id', userId),
+]);
+for (const result of cleanup) record('cleanup', !result.error, result.error?.message);
 
 const failed = results.filter((r) => !r.ok);
 console.log('\n---');

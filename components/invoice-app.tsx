@@ -17,7 +17,6 @@ import {
   cacheProfileLocally,
 } from '@/lib/storage';
 import {
-  mergeSavedLists,
   readLocalDraft,
   readLocalInvoiceById,
   readLocalSavedList,
@@ -135,34 +134,15 @@ export function InvoiceApp() {
   useEffect(() => {
     if (authLoading || !hydrated || user) return;
 
-    function refreshFromLocalDraft() {
-      const { invoice: localDraft, updatedAt: localUpdatedAt } = readLocalDraft();
-      if (!localDraft) return;
-
-      setInvoice((current) => {
-        const branding = recoverBrandingFromStorage();
-        const normalized = applyBranding(normalizeLoadedInvoice(localDraft), branding);
-        if (!current) return normalized;
-
-        const currentUpdatedAt = localStorage.getItem('invoice_current_draft_updated_at');
-        const currentTime = currentUpdatedAt ? Date.parse(currentUpdatedAt) : 0;
-        const localTime = localUpdatedAt ? Date.parse(localUpdatedAt) : 0;
-        if (localTime > currentTime) return normalized;
-        return current;
-      });
-      setSavedList((current) => mergeSavedLists(current, readLocalSavedList()));
+    function refreshFromLocalDraft(event: StorageEvent) {
+      if (event.key === 'invoice_current_draft') {
+        const draft = readLocalDraft().invoice;
+        if (draft) setInvoice(draft);
+      }
+      if (event.key === 'invoice_saved_list') setSavedList(readLocalSavedList());
     }
-
-    function handleVisibility() {
-      if (document.visibilityState === 'visible') refreshFromLocalDraft();
-    }
-
-    window.addEventListener('focus', refreshFromLocalDraft);
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => {
-      window.removeEventListener('focus', refreshFromLocalDraft);
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
+    window.addEventListener('storage', refreshFromLocalDraft);
+    return () => window.removeEventListener('storage', refreshFromLocalDraft);
   }, [authLoading, hydrated, user]);
 
   useEffect(() => {
@@ -190,7 +170,11 @@ export function InvoiceApp() {
   useEffect(() => {
     if (!hydrated || !invoice) return;
 
-    writeLocalDraft(invoice);
+    try {
+      if (localStorage.getItem('invoice_current_draft') !== JSON.stringify(invoice)) writeLocalDraft(invoice);
+    } catch {
+      alert('Local draft storage is full or unavailable. Download your PDF before leaving.');
+    }
 
     if (!user) return;
 
@@ -223,7 +207,11 @@ export function InvoiceApp() {
 
   useEffect(() => {
     if (!hydrated) return;
-    localStorage.setItem('invoice_saved_list', JSON.stringify(savedList));
+    try {
+      localStorage.setItem('invoice_saved_list', JSON.stringify(savedList));
+    } catch {
+      alert('Invoice history could not be saved in this browser.');
+    }
   }, [savedList, hydrated]);
 
   useEffect(() => {
@@ -235,6 +223,12 @@ export function InvoiceApp() {
     if (handledNewParam.current) return;
 
     handledNewParam.current = true;
+    const previous = readLocalDraft().invoice;
+    if (previous && (previous.to || previous.notes || previous.items.some(i => i.name || i.rate)) &&
+        !window.confirm('Replace the open invoice with a blank one? Save your edits first if you want to keep them.')) {
+      router.replace('/invoice');
+      return;
+    }
     const branding = recoverBrandingFromStorage();
     const blank = applyBranding(createBlankInvoice(), branding);
     writeLocalDraft(blank);
@@ -257,7 +251,7 @@ export function InvoiceApp() {
     setInvoice((prev) => {
       if (!prev) return prev;
       const next = { ...prev, ...fields };
-      if (fields.date !== undefined && fields.date !== prev.date) {
+      if (fields.date !== undefined && fields.date !== prev.date && prev.number === generateInvoiceNumber(prev.date)) {
         next.number = generateInvoiceNumber(fields.date);
       }
       return next;
@@ -297,39 +291,17 @@ export function InvoiceApp() {
     }
   };
 
-  const handleDownloadPDF = async () => {
-    if (!invoice) return;
+  const exportDocument = async (mode: 'download' | 'print' | 'share') => {
+    if (isExporting) return;
     setIsExporting(true);
     try {
-      const { downloadInvoicePdf } = await import('@/lib/pdf');
-      await downloadInvoicePdf(invoice);
-    } catch (err) {
-      console.error('Error generating PDF:', err);
-      alert('Could not compile PDF. Please check your inputs and try again.');
+      const { renderInvoice } = await import('@/lib/pdf');
+      await renderInvoice(invoice, mode);
+    } catch (error) {
+      console.error('Invoice export failed', error);
+      alert('Could not export this invoice. Please try again.');
     } finally {
       setIsExporting(false);
-    }
-  };
-
-  const handlePrint = () => {
-    window.print();
-  };
-
-  const handleShare = async () => {
-    const shareData = {
-      title: `${invoice.labels.documentTitle || 'Invoice'} #${invoice.number}`,
-      text: `Invoice for ${invoice.to.split('\n')[0] || 'client'} — ${formatCurrency(currentCalculations.balanceDue, invoice.currencySymbol, invoice.currencyCode)} due`,
-      url: window.location.href,
-    };
-    if (navigator.share) {
-      try {
-        await navigator.share(shareData);
-      } catch {
-        // User cancelled or share failed
-      }
-    } else {
-      await navigator.clipboard.writeText(window.location.href);
-      alert('Link copied to clipboard');
     }
   };
 
@@ -351,11 +323,16 @@ export function InvoiceApp() {
     };
 
     const filteredList = savedList.filter((item) => item.id !== saveId);
-    setSavedList([newListItem, ...filteredList]);
-    localStorage.setItem(`invoice_full_state_${saveId}`, JSON.stringify(invoiceToSave));
-    writeLocalDraft(invoiceToSave);
-    if (saveId !== invoice.id) {
-      setInvoice(invoiceToSave);
+    try {
+      localStorage.setItem(`invoice_full_state_${saveId}`, JSON.stringify(invoiceToSave));
+      writeLocalDraft(invoiceToSave);
+      const list = [newListItem, ...filteredList];
+      localStorage.setItem('invoice_saved_list', JSON.stringify(list));
+      setSavedList(list);
+    } catch {
+      setSaveStatus('idle');
+      alert('Could not save this invoice. Free up browser storage or download a PDF.');
+      return;
     }
 
     if (user) {
@@ -398,7 +375,7 @@ export function InvoiceApp() {
     <div className="space-y-2.5">
       <button
         type="button"
-        onClick={handleDownloadPDF}
+        onClick={() => exportDocument('download')}
         disabled={isExporting}
         className="w-full flex items-center justify-center gap-2 py-3 px-4 text-sm font-bold text-white rounded-xl shadow-lg transition-all transform active:scale-[0.98] cursor-pointer touch-manipulation disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
         style={{
@@ -435,14 +412,14 @@ export function InvoiceApp() {
         <span>New blank invoice</span>
       </button>
       <button
-        onClick={handlePrint}
+        onClick={() => exportDocument('print')}
         className="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-bold bg-slate-50 active:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl transition-all cursor-pointer touch-manipulation"
       >
         <Printer className="h-4 w-4" />
         <span>Print Document</span>
       </button>
       <button
-        onClick={handleShare}
+        onClick={() => exportDocument('share')}
         className="lg:hidden w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-bold bg-blue-50 active:bg-blue-100 border border-blue-200 text-blue-700 rounded-xl transition-all cursor-pointer touch-manipulation"
       >
         <Share2 className="h-4 w-4" />
@@ -476,8 +453,7 @@ export function InvoiceApp() {
       draftSaveTimer.current = null;
     }
 
-    const branding = recoverBrandingFromStorage();
-    const normalized = applyBranding(normalizeLoadedInvoice(loaded), branding);
+    const normalized = normalizeLoadedInvoice(loaded);
     writeLocalDraft(normalized);
     setInvoice(normalized);
 
@@ -490,16 +466,17 @@ export function InvoiceApp() {
 
   const handleDeleteInvoice = async (id: string) => {
     if (window.confirm('Delete this saved invoice draft? This operation cannot be undone.')) {
-      setSavedList((prev) => prev.filter((item) => item.id !== id));
-      localStorage.removeItem(`invoice_full_state_${id}`);
       if (user) {
         try {
           await deleteInvoiceFromDb(user.id, id);
         } catch (err) {
           console.error('Failed to delete invoice:', err);
-          alert('Could not delete invoice from the cloud.');
+          alert('Could not delete invoice from the cloud. The local copy was kept.');
+          return;
         }
       }
+      setSavedList((prev) => prev.filter((item) => item.id !== id));
+      localStorage.removeItem(`invoice_full_state_${id}`);
     }
   };
 

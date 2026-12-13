@@ -21,11 +21,10 @@ function readLocalHourlyRate(): number | null {
 function buildLocalProfile(): Partial<BusinessProfile> {
   const stored = loadBusinessProfile();
   const hourlyRate = readLocalHourlyRate();
+  // A device with only a cached hourly rate has no authority to clear branding.
   return {
-    logo: stored?.logo ?? null,
-    from: stored?.from ?? '',
-    hourlyRate: hourlyRate ?? stored?.hourlyRate ?? null,
-    styleDefaults: stored?.styleDefaults,
+    ...(stored ?? {}),
+    hourlyRate: hourlyRate ?? stored?.hourlyRate ?? undefined,
   };
 }
 

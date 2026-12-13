@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Invoice, DiscountType, TaxType } from '@/lib/types';
-import { COMMON_CURRENCIES, COLOR_OPTIONS, FONT_OPTIONS, DOCUMENT_TEMPLATES, generateInvoiceNumber } from '@/lib/utils';
+import { COMMON_CURRENCIES, COLOR_OPTIONS, FONT_OPTIONS, DOCUMENT_TEMPLATES } from '@/lib/utils';
 import { FileText, Coins, Palette, Settings, RotateCcw, Eye, EyeOff } from 'lucide-react';
 
 interface TemplateSettingsProps {
@@ -20,7 +20,6 @@ export function TemplateSettings({ invoice, onChange, onReset }: TemplateSetting
       const updatedLabels = { ...invoice.labels, documentTitle: template.title };
       onChange({
         title,
-        number: generateInvoiceNumber(invoice.date),
         labels: updatedLabels,
       });
     }

@@ -48,7 +48,8 @@ export function readLocalSavedList(): SavedInvoiceListItem[] {
   if (!raw) return [];
 
   try {
-    return JSON.parse(raw) as SavedInvoiceListItem[];
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? list.filter(item => typeof item?.id === 'string') : [];
   } catch {
     return [];
   }
@@ -94,8 +95,7 @@ export function resolveInitialInvoice(
 ): Invoice {
   const { invoice: local, updatedAt: localUpdatedAt } = readLocalDraft();
   const preferred = pickPreferredDraft(cloud, cloudUpdatedAt, local, localUpdatedAt);
-  const base = preferred ?? createBlankInvoice();
-  return applyBranding(normalizeLoadedInvoice(base), branding);
+  return preferred ? normalizeLoadedInvoice(preferred) : applyBranding(createBlankInvoice(), branding);
 }
 
 export function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {

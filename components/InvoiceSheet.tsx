@@ -64,8 +64,14 @@ export function InvoiceSheet({ invoice, onChange, innerRef }: InvoiceSheetProps)
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      if (!['image/jpeg', 'image/png', 'image/gif'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+        alert('Choose a JPG, PNG or GIF up to 2 MB.');
+        e.target.value = '';
+        return;
+      }
       const reader = new FileReader();
-      reader.onloadend = () => {
+      reader.onerror = () => alert('Could not read the selected logo.');
+      reader.onload = () => {
         onChange({ logo: reader.result as string });
       };
       reader.readAsDataURL(file);
@@ -110,7 +116,7 @@ export function InvoiceSheet({ invoice, onChange, innerRef }: InvoiceSheetProps)
               <input
                 type="file"
                 ref={fileInputRef}
-                accept="image/*"
+                accept="image/jpeg,image/png,image/gif"
                 onChange={handleLogoUpload}
                 className="hidden"
                 id="logo-upload-input"
@@ -141,9 +147,10 @@ export function InvoiceSheet({ invoice, onChange, innerRef }: InvoiceSheetProps)
             <input
               type="text"
               value={invoice.number}
-              readOnly
-              className="text-lg font-bold text-gray-800 text-right bg-gray-50/50 border border-transparent rounded px-2 py-1 cursor-default tabular-nums w-40"
-              title="Auto-generated from invoice date"
+              aria-label="Document number"
+              onChange={(e) => onChange({number: e.target.value})}
+              className="text-lg font-bold text-gray-800 text-right bg-gray-50/50 border border-transparent rounded px-2 py-1 cursor-text tabular-nums w-40"
+              title="Edit document number"
             />
           </div>
         </div>

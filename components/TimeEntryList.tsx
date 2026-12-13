@@ -92,9 +92,9 @@ export function TimeEntryList({
                         aria-label={`Select ${entry.description || 'work session'}`}
                       />
                     )}
-                    <div className="h-10 w-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0">
-                      <span className="text-sm font-extrabold text-blue-700 tabular-nums">
-                        {entry.hours % 1 === 0 ? entry.hours : entry.hours.toFixed(1)}
+                    <div className="min-h-10 min-w-14 px-1 rounded-xl bg-blue-50 flex items-center justify-center shrink-0">
+                      <span className="text-xs font-extrabold text-blue-700 tabular-nums">
+                        {formatHours(entry.hours)}
                       </span>
                     </div>
                     <div className="flex-1 min-w-0">

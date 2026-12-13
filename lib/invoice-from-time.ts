@@ -7,6 +7,7 @@ import {
   generateInvoiceNumber,
 } from '@/lib/utils';
 import {
+  toDateInputValue,
   formatDate,
   formatHours,
   formatTime,
@@ -14,6 +15,7 @@ import {
   normalizeClientName,
 } from '@/lib/time-utils';
 import {
+  readLocalDraft,
   writeLocalDraft,
   readLocalSavedList,
   readLocalInvoiceById,
@@ -43,12 +45,13 @@ export function saveHourlyRate(rate: number, userId?: string | null): void {
 }
 
 function clientNameToSlug(name: string): string {
-  const normalized = normalizeClientName(name);
-  if (!normalized) return 'unassigned';
-  return normalized
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 40);
+  const key = normalizeClientName(name);
+  if (!key) return 'unassigned';
+  // Preserve common legacy IDs, encode punctuation and non-Latin names losslessly.
+  if (key !== 'unassigned' && key.length <= 40 && /^[a-z0-9]+( [a-z0-9]+)*$/.test(key)) {
+    return key.replaceAll(' ', '-');
+  }
+  return '~' + encodeURIComponent(key);
 }
 
 /** Stable invoice id: one per client per week (Monday start). */
@@ -90,17 +93,25 @@ export async function findWeeklyInvoiceForEntry(
 ): Promise<Invoice | null> {
   const id = getWeeklyInvoiceId(entry.clientName, entry.recordedAt);
 
-  const local = readLocalInvoiceById(id);
-  if (local) return local;
-
-  if (userId) {
-    try {
-      return await fetchInvoice(userId, id);
-    } catch {
-      return null;
-    }
+  const read = async (key: string) => {
+    const draft = readLocalDraft().invoice;
+    if (draft?.id === key) return draft;
+    const local = readLocalInvoiceById(key);
+    return local ?? (userId ? await fetchInvoice(userId, key) : null);
+  };
+  const current = await read(id);
+  if (current) {
+    if (current.items.some(item => item.id === 'item_' + entry.id)) return current;
+    if (normalizeClientName(current.to.split('\n')[0]) === normalizeClientName(entry.clientName)) return current;
+    throw Error('Weekly invoice belongs to another recipient. Check the saved invoice.');
   }
-
+  // Older punctuation-based IDs are consulted only to remove a matching line.
+  const legacy = normalizeClientName(entry.clientName).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+  const oldId = 'inv_' + getWeekStartISO(entry.recordedAt) + '_' + legacy;
+  if (entry.clientName && oldId !== id) {
+    const old = await read(oldId);
+    if (old?.items.some(item => item.id === 'item_' + entry.id)) return old;
+  }
   return null;
 }
 
@@ -123,11 +134,11 @@ export function buildOrUpdateWeeklyInvoice(
       ...existing,
       items: sortLineItemsByRecordedAt([...existing.items, lineItem]),
     };
-    return { invoice: applyBranding(invoice, branding), isNew: false };
+    return { invoice, isNew: false };
   }
 
-  const due = new Date(`${weekStart}T12:00:00`);
-  due.setDate(due.getDate() + 30);
+  const due = new Date(`${weekStart}T00:00:00Z`);
+  due.setUTCDate(due.getUTCDate() + 30);
   const dueDate = due.toISOString().split('T')[0];
   const weekLabel = formatDate(`${weekStart}T12:00:00`);
 
@@ -163,7 +174,8 @@ export function buildInvoiceFromTimeEntry(
 export function buildInvoiceFromSelectedEntries(
   entries: TimeEntry[],
   hourlyRate: number,
-  branding = recoverBrandingFromStorage()
+  branding = recoverBrandingFromStorage(),
+  rates: ReadonlyMap<string, number> = new Map()
 ): { invoice: Invoice; mixedClients: boolean } {
   if (entries.length === 0) {
     throw new Error('No entries selected');
@@ -179,25 +191,19 @@ export function buildInvoiceFromSelectedEntries(
   const mixedClients = clientKeys.size > 1;
   const clientName = sorted.find((e) => e.clientName.trim())?.clientName ?? '';
 
-  const earliest = sorted[0].recordedAt.split('T')[0];
-  const due = new Date(`${earliest}T12:00:00`);
-  due.setDate(due.getDate() + 30);
+  const earliest = toDateInputValue(new Date(sorted[0].recordedAt));
+  const due = new Date(`${earliest}T00:00:00Z`);
+  due.setUTCDate(due.getUTCDate() + 30);
   const dueDate = due.toISOString().split('T')[0];
 
   const items = sortLineItemsByRecordedAt(
-    sorted.map((entry) => buildLineItemFromTimeEntry(entry, hourlyRate))
+    sorted.map((entry) => buildLineItemFromTimeEntry(entry, rates.get(entry.id) ?? hourlyRate))
   );
 
-  const id = `inv_sel_${sorted
-    .map((e) => e.id)
-    .sort()
-    .join('_')
-    .slice(0, 60)}`;
-
+  // Each explicit selection creates a separate document, even with a shared prefix.
   const base = normalizeLoadedInvoice(createBlankInvoice());
   const invoice: Invoice = {
     ...base,
-    id,
     number: generateInvoiceNumber(earliest),
     date: earliest,
     dueDate,
@@ -226,10 +232,10 @@ function toSavedListItem(invoice: Invoice): SavedInvoiceListItem {
   };
 }
 
-function persistToLocalStorage(invoice: Invoice): void {
+function persistToLocalStorage(invoice: Invoice, activate = true): void {
   const listItem = toSavedListItem(invoice);
   localStorage.setItem(`invoice_full_state_${invoice.id}`, JSON.stringify(invoice));
-  writeLocalDraft(invoice);
+  if (activate) writeLocalDraft(invoice);
 
   const list = readLocalSavedList().filter((item) => item.id !== invoice.id);
   localStorage.setItem(SAVED_LIST_KEY, JSON.stringify([listItem, ...list]));
@@ -246,6 +252,17 @@ export async function persistAutoGeneratedInvoice(
   invoice: Invoice,
   userId: string | null
 ): Promise<{ cloudSynced: boolean }> {
+  const previous = readLocalDraft().invoice;
+  if (previous && previous.id !== invoice.id) {
+    const saved = readLocalInvoiceById(previous.id);
+    const meaningful = previous.to || previous.notes || previous.terms || previous.poNumber ||
+      previous.items.some(item => item.name || item.rate);
+    if (meaningful && JSON.stringify(previous) !== JSON.stringify(saved)) {
+      const backup = saved ? { ...previous, id: createBlankInvoice().id } : previous;
+      persistToLocalStorage(backup, false);
+      if (userId) await saveInvoice(userId, backup);
+    }
+  }
   persistToLocalStorage(invoice);
 
   if (!userId) return { cloudSynced: true };
@@ -271,18 +288,24 @@ export async function removeTimeEntryFromWeeklyInvoice(
   const remainingItems = existing.items.filter((item) => item.id !== itemId);
   if (remainingItems.length === existing.items.length) return;
 
+  const active = readLocalDraft().invoice?.id === existing.id;
   if (remainingItems.length === 0) {
+    if (active) {
+      const blank = applyBranding(createBlankInvoice(), recoverBrandingFromStorage());
+      writeLocalDraft(blank);
+      if (userId) await upsertDraft(userId, blank);
+    }
     removeFromLocalStorage(existing.id);
     if (userId) {
-      try {
-        await deleteInvoice(userId, existing.id);
-      } catch (err) {
-        console.error('Failed to delete empty weekly invoice:', err);
-      }
+      await deleteInvoice(userId, existing.id);
     }
     return;
   }
 
   const updated: Invoice = { ...existing, items: remainingItems };
-  await persistAutoGeneratedInvoice(updated, userId);
+  persistToLocalStorage(updated, active);
+  if (userId) {
+    await saveInvoice(userId, updated);
+    if (active) await upsertDraft(userId, updated);
+  }
 }

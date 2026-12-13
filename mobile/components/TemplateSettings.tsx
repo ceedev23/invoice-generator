@@ -7,7 +7,6 @@ import {
   COLOR_OPTIONS,
   FONT_OPTIONS,
   DOCUMENT_TEMPLATES,
-  generateInvoiceNumber,
 } from '../lib/utils';
 import { colors, shared } from '../theme';
 
@@ -25,7 +24,6 @@ export function TemplateSettings({ invoice, onChange, onReset }: Props) {
     if (template) {
       onChange({
         title,
-        number: generateInvoiceNumber(invoice.date),
         labels: { ...invoice.labels, documentTitle: template.title },
       });
     }

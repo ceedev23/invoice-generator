@@ -1,16 +1,7 @@
 import fs from 'fs';
 
-const env = Object.fromEntries(
-  fs
-    .readFileSync('.env.local', 'utf8')
-    .split(/\r?\n/)
-    .filter((line) => line && !line.startsWith('#'))
-    .map((line) => {
-      const i = line.indexOf('=');
-      return [line.slice(0, i), line.slice(i + 1).replace(/^"|"$/g, '')];
-    })
-);
-
+if (fs.existsSync('.env.local')) process.loadEnvFile('.env.local');
+const env = process.env;
 const base = env.NEXT_PUBLIC_SUPABASE_URL;
 
 async function checkTable(name, key) {
@@ -25,6 +16,7 @@ async function checkTable(name, key) {
 }
 
 const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+if (!base || !serviceKey) throw Error('Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to run the schema check.');
 const results = await Promise.all([
   checkTable('profiles', serviceKey),
   checkTable('time_entries', serviceKey),
@@ -34,3 +26,5 @@ const results = await Promise.all([
 for (const r of results) {
   console.log(`${r.name}: ${r.status} ${r.body}`);
 }
+
+if (results.some(r => r.status !== 200)) process.exitCode = 1;

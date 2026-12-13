@@ -70,7 +70,12 @@ export function TimeEntryForm({ onSubmit }: TimeEntryFormProps) {
     }
 
     setError('');
-    saveHourlyRate(hourlyRate, user?.id ?? null);
+    try {
+      saveHourlyRate(hourlyRate, user?.id ?? null);
+    } catch {
+      setError('Storage is unavailable. Free up browser space before saving hours.');
+      return;
+    }
     onSubmit(hours, clientName, description, hourlyRate, recordedAt);
     setHoursInput('');
     setClientName('');

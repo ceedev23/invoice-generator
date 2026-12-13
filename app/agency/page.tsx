@@ -80,15 +80,36 @@ function Sheet({ owner }: { owner: string }) {
   const [status, setStatus] = useState('Loading…');
   const key = 'agency-v1:' + owner;
   useEffect(() => {
-    try {
-      const data = JSON.parse(localStorage.getItem(key) || '{}');
-      if (!data || typeof data !== 'object' || Array.isArray(data))
-        throw Error();
-      setWeeks(data);
-      setStatus('');
-    } catch {
-      setStatus('Could not read saved weeks. Storage is unavailable.');
+    function refresh(event?: StorageEvent) {
+      if (event && event.key !== key && event.key !== null) return;
+      try {
+        const data = JSON.parse(localStorage.getItem(key) || '{}');
+        if (
+          !data ||
+          typeof data !== 'object' ||
+          Array.isArray(data) ||
+          !Object.values(data).every((week) => {
+            const row = week as Week;
+            return (
+              row &&
+              Array.isArray(row.shifts) &&
+              row.shifts.every(Boolean) &&
+              Array.isArray(row.deductions) &&
+              row.deductions.every(Boolean) &&
+              row.overrides
+            );
+          })
+        )
+          throw Error();
+        setWeeks(data);
+        setStatus('');
+      } catch {
+        setStatus('Could not read saved weeks. Changes will not be saved.');
+      }
     }
+    refresh();
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
   }, [key]);
   if (status === 'Loading…') return <p>{status}</p>;
   const w = weeks[date] ?? blankWeek();
@@ -100,7 +121,12 @@ function Sheet({ owner }: { owner: string }) {
     setWeeks(next);
     if (status.startsWith('Could not read')) return;
     try {
-      localStorage.setItem(key, JSON.stringify(next));
+      // Merge only the edited week so another tab's history survives.
+      const latest = JSON.parse(localStorage.getItem(key) || '{}');
+      if (next[date]) latest[date] = next[date];
+      else delete latest[date];
+      localStorage.setItem(key, JSON.stringify(latest));
+      setWeeks(latest);
       setStatus('');
     } catch {
       setStatus('Changes not saved. Check browser storage.');

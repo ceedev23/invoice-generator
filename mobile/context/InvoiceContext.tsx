@@ -51,7 +51,7 @@ export function InvoiceProvider({ children }: { children: React.ReactNode }) {
         recoverBrandingFromStorage(),
       ]);
       if (draft) {
-        setInvoice(applyBranding(normalizeLoadedInvoice(draft), branding));
+        setInvoice(normalizeLoadedInvoice(draft));
       } else {
         setInvoice(applyBranding(createBlankInvoice(), branding));
       }
@@ -80,7 +80,7 @@ export function InvoiceProvider({ children }: { children: React.ReactNode }) {
   const updateInvoice = useCallback((fields: Partial<Invoice>) => {
     setInvoice((prev) => {
       const next = { ...prev, ...fields };
-      if (fields.date !== undefined && fields.date !== prev.date) {
+      if (fields.date !== undefined && fields.date !== prev.date && prev.number === generateInvoiceNumber(prev.date)) {
         next.number = generateInvoiceNumber(fields.date);
       }
       return next;

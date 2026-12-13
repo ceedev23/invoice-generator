@@ -18,7 +18,7 @@ export function parseDateInput(value: string): Date | null {
   const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return null;
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0, 0);
-  if (Number.isNaN(date.getTime())) return null;
+  if (Number.isNaN(date.getTime()) || toDateInputValue(date) !== value) return null;
   return date;
 }
 
@@ -91,8 +91,9 @@ export function writeStoredTimeEntries(entries: TimeEntry[]): void {
 
 export function formatHours(hours: number): string {
   if (hours <= 0) return '0h';
-  const whole = Math.floor(hours);
-  const minutes = Math.round((hours - whole) * 60);
+  const total = Math.round(hours * 60);
+  const whole = Math.floor(total / 60);
+  const minutes = total % 60;
   if (minutes === 0) return `${whole}h`;
   if (whole === 0) return `${minutes}m`;
   return `${whole}h ${minutes}m`;
@@ -151,7 +152,7 @@ export function startOfWeek(date: Date): Date {
 
 /** ISO date string (YYYY-MM-DD) for the Monday that starts the week containing `isoOrDate`. */
 export function getWeekStartISO(isoOrDate: string | Date): string {
-  const date = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+  const date = typeof isoOrDate === 'string' ? (parseDateInput(isoOrDate) ?? new Date(isoOrDate)) : isoOrDate;
   const monday = startOfWeek(date);
   const y = monday.getFullYear();
   const m = String(monday.getMonth() + 1).padStart(2, '0');
@@ -184,6 +185,9 @@ export function calculateSummary(entries: TimeEntry[], now = new Date()): TimeSu
   const weekStart = startOfWeek(now);
   const monthStart = startOfMonth(now);
 
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 7);
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
   let today = 0;
   let thisWeek = 0;
   let thisMonth = 0;
@@ -191,8 +195,8 @@ export function calculateSummary(entries: TimeEntry[], now = new Date()): TimeSu
   for (const entry of entries) {
     const recorded = new Date(entry.recordedAt);
     if (isSameDay(recorded, now)) today += entry.hours;
-    if (recorded >= weekStart) thisWeek += entry.hours;
-    if (recorded >= monthStart) thisMonth += entry.hours;
+    if (recorded >= weekStart && recorded < weekEnd) thisWeek += entry.hours;
+    if (recorded >= monthStart && recorded < monthEnd) thisMonth += entry.hours;
   }
 
   return {
@@ -219,26 +223,22 @@ export function groupEntriesByDate(entries: TimeEntry[]): Map<string, TimeEntry[
 }
 
 export function parseHoursInput(value: string): number | null {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-
-  const decimal = parseFloat(trimmed.replace(',', '.'));
-  if (!Number.isNaN(decimal) && decimal > 0) return Math.round(decimal * 100) / 100;
-
-  const hMatch = trimmed.match(/^(\d+(?:\.\d+)?)\s*h(?:\s*(\d+)\s*m)?$/i);
-  if (hMatch) {
-    const h = parseFloat(hMatch[1]);
-    const m = hMatch[2] ? parseInt(hMatch[2], 10) : 0;
-    if (h >= 0 && m >= 0) return Math.round((h + m / 60) * 100) / 100;
-  }
-
-  const mMatch = trimmed.match(/^(\d+)\s*m$/i);
-  if (mMatch) {
-    const m = parseInt(mMatch[1], 10);
-    if (m > 0) return Math.round((m / 60) * 100) / 100;
-  }
-
-  return null;
+  const input = value.trim().toLowerCase().replace(',', '.');
+  const clock = input.match(/^(\d+):(\d{2})$/);
+  const parts = input.match(/^(\d+)\s*h(?:\s*(\d+)\s*m)?$/);
+  const minutes = input.match(/^(\d+)\s*m$/);
+  let hours: number;
+  if (clock || parts) {
+    const [, h, m = '0'] = (clock ?? parts)!;
+    if (+m >= 60) return null;
+    hours = +h + +m / 60;
+  } else if (minutes) {
+    hours = +minutes[1] / 60;
+  } else if (/^(?:\d+(?:\.\d+)?|\.\d+)\s*h?$/.test(input)) {
+    hours = parseFloat(input);
+  } else return null;
+  const rounded = Math.round(hours * 100) / 100;
+  return Number.isFinite(rounded) && rounded > 0 ? rounded : null;
 }
 
 /** Parse a monetary hourly rate (not a duration). Rejects values like "75m" or "8h". */
@@ -250,7 +250,7 @@ export function parseHourlyRateInput(value: string): number | null {
   if (!/^\$?\d+(\.\d+)?$/.test(trimmed)) return null;
 
   const amount = parseFloat(trimmed.replace(/^\$/, ''));
-  if (Number.isNaN(amount) || amount <= 0) return null;
+  if (!Number.isSafeInteger(Math.round(amount * 100)) || amount < 0.005) return null;
 
   return Math.round(amount * 100) / 100;
 }
