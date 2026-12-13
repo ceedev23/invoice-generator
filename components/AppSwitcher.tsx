@@ -4,24 +4,42 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { createPortal } from 'react-dom';
-import { Wallet, Clock, FileText, Menu, X } from 'lucide-react';
+import { House, Wallet, Clock, FileText, Menu, X } from 'lucide-react';
 import { AuthButton } from '@/components/auth-button';
 import { useAuth } from '@/components/auth-provider';
 
 const apps = [
-  { href: '/agency', label: 'Agency pay', icon: Wallet, match: (path: string) => path === '/agency' },
-  { href: '/tracker', label: 'Time Tracker', icon: Clock, match: (path: string) => path.startsWith('/tracker') },
-  { href: '/invoice', label: 'Invoices', icon: FileText, match: (path: string) => path.startsWith('/invoice') },
+  {
+    href: '/',
+    label: 'Home',
+    icon: House,
+    match: (path: string) => path === '/',
+  },
+  {
+    href: '/invoice',
+    label: 'Invoices',
+    icon: FileText,
+    match: (path: string) => path.startsWith('/invoice'),
+  },
+  {
+    href: '/tracker',
+    label: 'Time tracker',
+    icon: Clock,
+    match: (path: string) => path.startsWith('/tracker'),
+  },
+  {
+    href: '/agency',
+    label: 'Agency pay',
+    icon: Wallet,
+    match: (path: string) => path === '/agency',
+  },
 ] as const;
 
 function InlineAppSwitcher() {
   const pathname = usePathname();
 
   return (
-    <nav
-      className="flex items-center gap-1 p-1 bg-gray-100/80 rounded-xl border border-gray-200/60"
-      aria-label="Switch app"
-    >
+    <nav className="toplinks" aria-label="Switch app">
       {apps.map(({ href, label, icon: Icon, match }) => {
         const isActive = match(pathname);
         return (
@@ -41,7 +59,6 @@ function InlineAppSwitcher() {
           </Link>
         );
       })}
-      <AuthButton />
     </nav>
   );
 }
@@ -79,67 +96,71 @@ function MobileAppMenu() {
         <Menu className="h-4.5 w-4.5" />
       </button>
 
-      {open && mounted && createPortal(
-        <div className="fixed inset-0 z-[90] lg:hidden" role="presentation">
-          <button
-            type="button"
-            className="absolute inset-0 bg-slate-900/30 backdrop-blur-[2px]"
-            onClick={closeMenu}
-            aria-label="Close menu"
-          />
-          <div
-            className="absolute top-0 right-0 h-full w-[min(280px,85vw)] bg-white shadow-2xl border-l border-gray-100 flex flex-col"
-            role="dialog"
-            aria-modal="true"
-            aria-label="App menu"
-          >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 mobile-header-safe">
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-gray-800">Menu</p>
-                {user?.email && (
-                  <p className="text-[10px] text-gray-500 truncate">{user.email}</p>
-                )}
+      {open &&
+        mounted &&
+        createPortal(
+          <div className="fixed inset-0 z-[90] lg:hidden" role="presentation">
+            <button
+              type="button"
+              className="absolute inset-0 bg-slate-900/30 backdrop-blur-[2px]"
+              onClick={closeMenu}
+              aria-label="Close menu"
+            />
+            <div
+              className="absolute top-0 right-0 h-full w-[min(280px,85vw)] bg-white shadow-2xl border-l border-gray-100 flex flex-col"
+              role="dialog"
+              aria-modal="true"
+              aria-label="App menu"
+            >
+              <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 mobile-header-safe">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-gray-800">Menu</p>
+                  {user?.email && (
+                    <p className="text-[10px] text-gray-500 truncate">
+                      {user.email}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={closeMenu}
+                  className="flex items-center justify-center h-8 w-8 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                  aria-label="Close menu"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={closeMenu}
-                className="flex items-center justify-center h-8 w-8 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
-                aria-label="Close menu"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
 
-            <nav className="flex-1 py-2" aria-label="Switch app">
-              {apps.map(({ href, label, icon: Icon, match }) => {
-                const isActive = match(pathname);
-                return (
-                  <Link
-                    key={href}
-                    aria-label={label}
-                    href={href}
-                    onClick={closeMenu}
-                    className={`flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors touch-manipulation ${
-                      isActive
-                        ? 'bg-blue-50 text-blue-600'
-                        : 'text-gray-700 hover:bg-gray-50 active:bg-gray-100'
-                    }`}
-                    aria-current={isActive ? 'page' : undefined}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span>{label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
+              <nav className="flex-1 py-2" aria-label="Switch app">
+                {apps.map(({ href, label, icon: Icon, match }) => {
+                  const isActive = match(pathname);
+                  return (
+                    <Link
+                      key={href}
+                      aria-label={label}
+                      href={href}
+                      onClick={closeMenu}
+                      className={`flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors touch-manipulation ${
+                        isActive
+                          ? 'bg-blue-50 text-blue-600'
+                          : 'text-gray-700 hover:bg-gray-50 active:bg-gray-100'
+                      }`}
+                      aria-current={isActive ? 'page' : undefined}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span>{label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
 
-            <div className="border-t border-gray-100 py-1">
-              <AuthButton variant="menu-item" onMenuAction={closeMenu} />
+              <div className="border-t border-gray-100 py-1">
+                <AuthButton variant="menu-item" onMenuAction={closeMenu} />
+              </div>
             </div>
-          </div>
-        </div>,
-        document.body
-      )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
@@ -147,19 +168,25 @@ function MobileAppMenu() {
 export function AppSwitcher() {
   const { loading } = useAuth();
 
-  if (loading) {
-    return <div className="h-9 w-9 rounded-xl bg-gray-100 animate-pulse" aria-hidden />;
-  }
-
   return (
-    <>
-      <div className="hidden lg:block">
-        <InlineAppSwitcher />
+    <header className="workspace-nav no-print">
+      <div>
+        <Link href="/" className="wordmark" aria-label="Invoice Generator home">
+          <span>
+            <FileText size={22} />
+          </span>
+          Invoice Generator
+        </Link>
+        <div className="hidden lg:block">
+          <InlineAppSwitcher />
+        </div>
+        <div className="hidden lg:flex justify-end">
+          {!loading && <AuthButton />}
+        </div>
+        <div className="lg:hidden">
+          <MobileAppMenu />
+        </div>
       </div>
-
-      <div className="lg:hidden">
-        <MobileAppMenu />
-      </div>
-    </>
+    </header>
   );
 }

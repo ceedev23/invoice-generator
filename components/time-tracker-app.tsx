@@ -381,66 +381,18 @@ export function TimeTrackerApp() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] pb-16 lg:pb-8 pt-0 lg:pt-6 px-0 lg:px-8 mobile-content-safe lg:mobile-content-reset">
-      {/* Mobile header */}
-      <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-100 mobile-header-safe">
-        <div className="flex items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Link
-              href="/"
-              className="h-9 w-9 rounded-xl bg-blue-600 flex items-center justify-center shadow-md shadow-blue-200 shrink-0 hover:bg-blue-700 transition-colors"
-              aria-label="Back to home"
-            >
-              <Clock className="h-4.5 w-4.5 text-white" />
-            </Link>
-            <div className="min-w-0">
-              <h1 className="text-sm font-extrabold text-slate-800 tracking-tight">Time Tracker</h1>
-              <p className="text-[10px] text-gray-500 truncate tabular-nums">{formatLiveClock(now)}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0 pl-3">
-            <div className="text-right">
-              <span className="text-[10px] text-gray-400 block font-medium">Today</span>
-              <span className="font-extrabold text-sm text-blue-600 tabular-nums">{formatHours(summary.today)}</span>
-            </div>
-            <AppSwitcher />
-          </div>
+    <div className="min-h-screen bg-[#f8fafc] pb-16 lg:pb-8 workview mobile-content-safe lg:mobile-content-reset">
+      <AppSwitcher />
+      <div className="worktitle no-print">
+        <div>
+          <h1>Time tracker</h1>
+          <p>Log billable hours and create client invoices.</p>
         </div>
-      </header>
-
-      {/* Desktop header */}
-      <header className="hidden lg:flex max-w-4xl mx-auto mb-8 flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gray-100 pb-5">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="h-10 w-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-md shadow-blue-200 hover:bg-blue-700 transition-colors"
-            aria-label="Back to home"
-          >
-            <Clock className="h-5 w-5 text-white" />
-          </Link>
-          <div>
-            <h1 className="text-lg font-extrabold text-slate-800 tracking-tight">Time Tracker</h1>
-            <p className="text-xs text-gray-500 tabular-nums">{formatLiveClock(now)}</p>
-          </div>
+        <div>
+          <p>Today</p>
+          <strong>{formatHours(summary.today)}</strong>
         </div>
-        <div className="flex items-center gap-3">
-          <AppSwitcher />
-          <div className="flex items-center gap-4 bg-white border border-gray-200/60 p-2.5 rounded-xl text-xs shadow-xs">
-          <div className="pr-4 border-r border-gray-100">
-            <span className="text-gray-400 block mb-0.5 font-medium">Today</span>
-            <span className="font-extrabold text-blue-600 tabular-nums">{formatHours(summary.today)}</span>
-          </div>
-          <div className="pr-4 border-r border-gray-100">
-            <span className="text-gray-400 block mb-0.5 font-medium">This week</span>
-            <span className="font-extrabold text-gray-800 tabular-nums">{formatHours(summary.thisWeek)}</span>
-          </div>
-          <div>
-            <span className="text-gray-400 block mb-0.5 font-medium">All time</span>
-            <span className="font-extrabold text-gray-800 tabular-nums">{formatHours(summary.allTime)}</span>
-          </div>
-          </div>
-        </div>
-      </header>
+      </div>
 
       {justLogged && (
         <div className="fixed top-20 lg:top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 bg-emerald-600 text-white text-xs font-semibold rounded-xl shadow-lg max-w-sm text-center space-y-2">
@@ -500,7 +452,7 @@ export function TimeTrackerApp() {
       </div>
 
       {/* Desktop layout */}
-      <main className="hidden lg:grid max-w-4xl mx-auto grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <main className="hidden lg:grid max-w-6xl mx-auto grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-5 space-y-4">
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 sticky top-6 space-y-4">
             <h2 className="text-sm font-bold text-gray-800">Log hours</h2>

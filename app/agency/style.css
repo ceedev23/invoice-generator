@@ -60,7 +60,7 @@
   border: 0;
   padding: 10px 14px;
 }
-.agency a {
+.agency aside a {
   color: #1d4ed8;
   text-decoration: underline;
 }
@@ -74,5 +74,147 @@
   }
   .agency * {
     print-color-adjust: exact;
+  }
+}
+.agency .week-title {
+  font-size: clamp(22px, 3vw, 32px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.agency h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 19px;
+  letter-spacing: -0.04em;
+  font-weight: 800;
+}
+.agency h3 svg {
+  width: 35px;
+  height: 35px;
+  padding: 8px;
+  background: #edf3ff;
+  color: #194cdb;
+  border-radius: 11px;
+}
+.agency section {
+  border-color: #dfe7f2;
+  padding: clamp(17px, 2.2vw, 26px);
+  border-radius: 20px;
+}
+.agency main label {
+  font-size: 13px;
+  color: #354867;
+}
+.agency main :is(input:not([type='checkbox']), select) {
+  border-color: #d3ddeb;
+  padding: 10px;
+  border-radius: 10px;
+}
+.agency main button.expand,
+.agency main button.remove {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 13px;
+}
+.agency main button.remove {
+  color: #ad2945;
+}
+.agency main button.expand {
+  margin-top: 10px;
+}
+.agency main button.expand[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.agency main button.primary {
+  background: #2156e8;
+  border-radius: 12px;
+  padding-inline: 17px;
+}
+.shift-empty {
+  text-align: center;
+  background: #f6f9ff;
+  border: 1px dashed #c7d5ee;
+  border-radius: 14px;
+  padding: 14px;
+  margin-top: 14px;
+}
+.agency .shift-empty p {
+  max-width: 390px;
+  margin: 0 auto 12px;
+}
+.agency .pay-total {
+  background:
+    radial-gradient(ellipse at right bottom, #387cef, transparent 70%), #153994;
+  color: white;
+  border-radius: 16px;
+  padding: 23px;
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.pay-total div:nth-child(2) {
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.agency main aside > section:first-child {
+  font-size: 13px;
+}
+.agency main aside > section:first-child > strong {
+  font-size: 15px;
+}
+.agency main aside > section:first-child > strong.text-amber-800 {
+  color: #465876;
+  font-weight: 500;
+}
+.agency a.pay-jump {
+  display: none;
+}
+@media (min-width: 1024px) and (min-height: 740px) {
+  .agency aside {
+    position: sticky;
+    top: 16px;
+  }
+}
+@media screen and (max-width: 1023px) {
+  .agency main {
+    padding-bottom: 110px;
+  }
+  .agency a.pay-jump {
+    display: flex;
+    justify-content: space-between;
+    position: fixed;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: 4%;
+    width: 92%;
+    border-radius: 15px;
+    background: #143895;
+    color: white;
+    padding: 17px;
+    text-decoration: none;
+    box-shadow: 0 5px 24px #11295430;
+  }
+  .agency #pay-summary {
+    scroll-margin-top: 12px;
+  }
+}
+@media print {
+  .agency #pay-rules {
+    display: block;
+  }
+  .agency aside {
+    position: static;
+  }
+}
+.agency main input,
+.agency main select {
+  scroll-margin-bottom: 100px;
+}
+.agency main button.primary:hover {
+  background: #153dbd;
+}
+@media (max-width: 380px) {
+  .agency main input[type='date'] {
+    max-width: 134px;
   }
 }

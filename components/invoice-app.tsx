@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
 import { Invoice, SavedInvoiceListItem } from '@/lib/types';
 import {
   createBlankInvoice,
@@ -45,7 +44,7 @@ import { InvoiceHistory } from '@/components/InvoiceHistory';
 import { motion, AnimatePresence } from 'motion/react';
 import { MobileNav, type MobileScreen } from '@/components/MobileNav';
 import { AppSwitcher } from '@/components/AppSwitcher';
-import { Download, Printer, History, Settings, HelpCircle, Sparkles, Info, Share2, FilePlus, Save } from 'lucide-react';
+import { Download, Printer, History, Settings, HelpCircle, Sparkles, Share2, FilePlus, Save } from 'lucide-react';
 
 export function InvoiceApp() {
   const router = useRouter();
@@ -505,7 +504,7 @@ export function InvoiceApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] pb-16 lg:pb-16 pt-0 lg:pt-6 px-0 lg:px-8 relative selection:bg-blue-100 selection:text-blue-900 mobile-content-safe lg:mobile-content-reset">
+    <div className="min-h-screen bg-[#f8fafc] pb-16 lg:pb-16 workview relative selection:bg-blue-100 selection:text-blue-900 mobile-content-safe lg:mobile-content-reset">
       {isExporting && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex flex-col items-center justify-center text-white">
           <div className="bg-slate-900 p-6 rounded-2xl shadow-xl flex flex-col items-center space-y-4 max-w-sm text-center border border-slate-800 mx-4">
@@ -523,79 +522,22 @@ export function InvoiceApp() {
         </div>
       )}
 
-      {/* Mobile header */}
-      <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-100 no-print mobile-header-safe">
-        <div className="flex items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Link
-              href="/"
-              className="h-9 w-9 rounded-xl bg-blue-600 flex items-center justify-center font-extrabold text-white shadow-md shadow-blue-200 shrink-0 hover:bg-blue-700 transition-colors"
-              aria-label="Back to home"
-            >
-              <span className="italic text-base">iG</span>
-            </Link>
-            <div className="min-w-0">
-              <h1 className="text-sm font-extrabold text-slate-800 tracking-tight truncate">
-                {invoice.title} #{invoice.number}
-              </h1>
-              <p className="text-[10px] text-gray-500 truncate">Tap fields to edit</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0 pl-3">
-            <div className="text-right">
-              <span className="text-[10px] text-gray-400 block font-medium">Balance Due</span>
-              <span className="font-extrabold text-sm text-gray-800">
-                {formatCurrency(currentCalculations.balanceDue, invoice.currencySymbol, invoice.currencyCode)}
-              </span>
-            </div>
-            <AppSwitcher />
-          </div>
+      <AppSwitcher />
+      <div className="worktitle no-print">
+        <div>
+          <h1>{invoice.title || 'Invoice'} #{invoice.number}</h1>
+          <p>Select any field to edit</p>
         </div>
-      </header>
-
-      {/* Desktop header */}
-      <header className="hidden lg:flex max-w-7xl mx-auto mb-6 flex-col sm:flex-row sm:items-center sm:justify-between gap-4 no-print border-b border-gray-100 pb-5 px-0">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="h-10 w-10 rounded-xl bg-blue-600 flex items-center justify-center font-extrabold text-white shadow-md shadow-blue-200 hover:bg-blue-700 transition-colors"
-            aria-label="Back to home"
-          >
-            <span className="italic text-lg">iG</span>
-          </Link>
-          <div>
-            <h1 className="text-lg font-extrabold text-slate-800 tracking-tight">
-              Invoice Generator
-            </h1>
-            <p className="text-xs text-gray-500">Create and edit invoices directly on the page.</p>
-          </div>
+        <div>
+          <p>Balance due</p>
+          <strong>{formatCurrency(currentCalculations.balanceDue, invoice.currencySymbol, invoice.currencyCode)}</strong>
         </div>
-
-        <div className="flex items-center gap-3">
-          <AppSwitcher />
-          <div className="flex items-center gap-4 bg-white border border-gray-200/60 p-2.5 rounded-xl text-xs shadow-xs">
-          <div className="pr-4 border-r border-gray-100">
-            <span className="text-gray-400 block mb-0.5 font-medium">Draft Title</span>
-            <span className="font-bold text-gray-700">{invoice.title} #{invoice.number}</span>
-          </div>
-          <div>
-            <span className="text-gray-400 block mb-0.5 font-medium">Balance Due</span>
-            <span className="font-extrabold text-gray-800">
-              {formatCurrency(currentCalculations.balanceDue, invoice.currencySymbol, invoice.currencyCode)}
-            </span>
-          </div>
-          </div>
-        </div>
-      </header>
+      </div>
 
       {/* Mobile: tabbed screens */}
       <div className="lg:hidden no-print">
         {mobileScreen === 'invoice' && (
           <div className="px-3 pt-3 space-y-3">
-            <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-gray-600 flex items-start gap-2">
-              <Info className="h-3.5 w-3.5 text-gray-400 shrink-0 mt-0.5" />
-              <span>Tap any field on the invoice to edit.</span>
-            </div>
             <InvoiceSheet invoice={invoice} onChange={handleInvoiceChange} innerRef={invoiceRef} />
             <div className="p-4 bg-white rounded-xl border border-gray-100 shadow-sm">
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Export</h3>
@@ -621,7 +563,7 @@ export function InvoiceApp() {
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
               <h2 className="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
                 <History className="h-4 w-4 text-blue-500" />
-                My Drafts ({savedList.length})
+                Drafts ({savedList.length})
               </h2>
               <InvoiceHistory
                 currentInvoice={invoice}
@@ -656,11 +598,6 @@ export function InvoiceApp() {
       {/* Desktop: two-column layout */}
       <main className="hidden lg:grid max-w-7xl mx-auto grid-cols-1 lg:grid-cols-12 gap-8 items-start px-0">
         <div className="lg:col-span-8 space-y-4">
-          <div className="no-print rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-xs text-gray-600 flex items-center gap-2">
-            <Info className="h-3.5 w-3.5 text-gray-400 shrink-0" />
-            <span>Click any field on the invoice to edit.</span>
-          </div>
-
           <div className="relative">
             <InvoiceSheet invoice={invoice} onChange={handleInvoiceChange} innerRef={invoiceRef} />
           </div>
@@ -668,7 +605,7 @@ export function InvoiceApp() {
 
         <div className="lg:col-span-4 space-y-6 no-print">
           <div className="p-5 bg-white rounded-xl border border-gray-100 shadow-sm space-y-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">Primary Actions</h3>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">Invoice actions</h3>
             {primaryActions}
           </div>
 
@@ -688,9 +625,9 @@ export function InvoiceApp() {
                   {tab === 'history' && <History className="h-3.5 w-3.5" />}
                   {tab === 'guide' && <HelpCircle className="h-3.5 w-3.5" />}
                   <span>
-                    {tab === 'settings' && 'Format Settings'}
-                    {tab === 'history' && `My Drafts (${savedList.length})`}
-                    {tab === 'guide' && 'Guide Info'}
+                    {tab === 'settings' && 'Settings'}
+                    {tab === 'history' && `Drafts (${savedList.length})`}
+                    {tab === 'guide' && 'Help'}
                   </span>
                 </button>
               ))}

@@ -6,7 +6,10 @@ import {
   Plus,
   Trash2,
   Printer,
-  Wallet,
+  Building2,
+  Clock3,
+  SlidersHorizontal,
+  ChevronDown,
 } from 'lucide-react';
 import { AppSwitcher } from '@/components/AppSwitcher';
 import { useAuth } from '@/components/auth-provider';
@@ -60,17 +63,7 @@ export default function Agency() {
   const { user, loading } = useAuth();
   return (
     <div className="agency">
-      <header className="bg-white border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 className="flex gap-2 items-center font-bold text-lg">
-            <Wallet className="text-blue-600" />
-            Agency pay
-          </h1>
-          <div className="no-print">
-            <AppSwitcher />
-          </div>
-        </div>
-      </header>
+      <AppSwitcher />
       {!loading && (
         <Sheet key={user?.id ?? 'guest'} owner={user?.id ?? 'guest'} />
       )}
@@ -78,6 +71,7 @@ export default function Agency() {
   );
 }
 function Sheet({ owner }: { owner: string }) {
+  const [expanded, setExpanded] = useState(false);
   const [date, setDate] = useState(() => {
     const d = new Date();
     return iso(day(iso(d), -((d.getDay() + 6) % 7)));
@@ -131,6 +125,20 @@ function Sheet({ owner }: { owner: string }) {
     save(next);
   }
   const previous = weeks[iso(day(date, -7))];
+  const normalShift = {
+    start: '09:00',
+    end: '17:00',
+    breakMin: '0',
+    multiple: '1',
+    premium: '0',
+  };
+  function weekdays() {
+    update({
+      shifts: Array.from({ length: 7 }, (_, i) => i)
+        .filter((i) => ![0, 6].includes(day(date, i).getDay()))
+        .map((day) => ({ ...normalShift, day })),
+    });
+  }
   function add() {
     const next = w.shifts.length
       ? Math.min(6, w.shifts[w.shifts.length - 1].day + 1)
@@ -139,11 +147,7 @@ function Sheet({ owner }: { owner: string }) {
       shifts: [
         ...w.shifts,
         {
-          start: '09:00',
-          end: '17:00',
-          breakMin: '0',
-          multiple: '1',
-          premium: '0',
+          ...normalShift,
           ...w.shifts.at(-1),
           day: next,
         },
@@ -183,15 +187,15 @@ function Sheet({ owner }: { owner: string }) {
     </div>
   );
   return (
-    <main className="max-w-6xl mx-auto px-4 py-7">
+    <main className="max-w-6xl mx-auto py-7">
       <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
         <div>
           <p className="text-xs font-bold text-blue-700 uppercase tracking-wider">
-            Weekly timesheet · Ontario
+            Agency pay · Ontario
           </p>
-          <h2 className="text-2xl font-bold mt-1">
+          <h1 className="week-title">
             {label(date, 0)} – {label(date, 6)}, {day(date, 6).getFullYear()}
-          </h2>
+          </h1>
         </div>
         <div className="flex gap-2 items-end no-print">
           <button
@@ -224,7 +228,7 @@ function Sheet({ owner }: { owner: string }) {
       </div>
       <p className="mb-4 text-slate-600 no-print">
         {status ||
-          'Saved in this browser only. Use the same week start day as your agency. Each start date opens a separate sheet.'}
+          'Saved on this browser only. Match the week start to your agency’s schedule.'}
       </p>
       {Object.keys(weeks).length > 0 && (
         <label className="block mb-4 max-w-xs no-print">
@@ -245,10 +249,13 @@ function Sheet({ owner }: { owner: string }) {
           </select>
         </label>
       )}
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_350px] gap-5 items-start">
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
         <div className="space-y-5 min-w-0">
           <section>
-            <h3>Assignment</h3>
+            <h3>
+              <Building2 />
+              Assignment
+            </h3>
             {previous && !weeks[date] && (
               <button
                 onClick={() =>
@@ -264,7 +271,7 @@ function Sheet({ owner }: { owner: string }) {
                 Copy last week’s assignment and rates
               </button>
             )}
-            <div className="grid sm:grid-cols-2 gap-3">
+            <div className="grid sm:grid-cols-3 gap-3">
               {field(
                 'Staffing agency',
                 w.agency,
@@ -286,35 +293,56 @@ function Sheet({ owner }: { owner: string }) {
                 'number',
                 'e.g. 21',
               )}
-              {field('Overtime after (hours)', w.threshold, (v) =>
-                update({ threshold: v }),
-              )}
-              {field('Overtime multiplier', w.ot, (v) => update({ ot: v }))}
-              {field('Vacation paid this week (%)', w.vacation, (v) =>
-                update({ vacation: v }),
-              )}
-              {field('Other taxable pay ($)', w.extra, (v) =>
-                update({ extra: v }),
-              )}
             </div>
-            <p>
-              Use 0% for banked vacation. The percentage applies to all earnings
-              above, including other pay.
-            </p>
+            <button
+              className="expand"
+              aria-expanded={expanded}
+              aria-controls="pay-rules"
+              onClick={() => setExpanded(!expanded)}
+            >
+              Overtime, vacation and other pay <ChevronDown size={16} />
+            </button>
+            <div
+              id="pay-rules"
+              className={expanded ? '' : 'hidden print:block'}
+            >
+              <div className="grid sm:grid-cols-2 gap-3">
+                {field('Overtime after (hours)', w.threshold, (v) =>
+                  update({ threshold: v }),
+                )}
+                {field('Overtime multiplier', w.ot, (v) => update({ ot: v }))}
+                {field('Vacation paid this week (%)', w.vacation, (v) =>
+                  update({ vacation: v }),
+                )}
+                {field('Other taxable pay ($)', w.extra, (v) =>
+                  update({ extra: v }),
+                )}
+              </div>
+              <p>
+                Use 0% for banked vacation. The percentage applies to all
+                earnings above, including other pay.
+              </p>
+            </div>
           </section>
           <section>
             <div className="flex justify-between items-center">
-              <h3>Shifts</h3>
+              <h3>
+                <Clock3 />
+                Shifts
+              </h3>
               <button className="primary" onClick={add}>
                 <Plus size={16} />
                 Add shift
               </button>
             </div>
             {!w.shifts.length && (
-              <p>
-                Add your first shift. Each new row repeats the last hours for
-                the next day.
-              </p>
+              <div className="shift-empty no-print">
+                <p>
+                  Add your first shift. You can also start with a Monday to
+                  Friday schedule and edit each day.
+                </p>
+                <button onClick={weekdays}>Add weekdays · 9 am – 5 pm</button>
+              </div>
             )}
             {w.shifts.map((s, i) => {
               let duration = 'Check times';
@@ -387,7 +415,10 @@ function Sheet({ owner }: { owner: string }) {
             )}
           </section>
           <section>
-            <h3>Other deductions</h3>
+            <h3>
+              <SlidersHorizontal />
+              Other deductions
+            </h3>
             <p>
               Enter only amounts that apply to this week. Ontario agencies
               cannot charge you for finding work. Check each deduction against
@@ -470,12 +501,14 @@ function Sheet({ owner }: { owner: string }) {
             </p>
           </section>
           {weeks[date] && (
-            <button onClick={removeWeek}>Delete this week</button>
+            <button className="remove" onClick={removeWeek}>
+              Delete this week
+            </button>
           )}
         </div>
-        <aside className="lg:sticky lg:top-4 space-y-4">
+        <aside id="pay-summary" className="space-y-4">
           <section aria-live="polite">
-            <div className="bg-blue-700 text-white rounded-xl p-5 mb-5">
+            <div className="pay-total">
               <div>Estimated take-home · CAD</div>
               <div className="font-bold text-4xl my-2">
                 {p ? money(p.net) : '—'}
@@ -562,6 +595,9 @@ function Sheet({ owner }: { owner: string }) {
             </a>
           </section>
         </aside>
+        <a href="#pay-summary" className="pay-jump no-print">
+          Take-home pay <b>{p ? money(p.net) : 'View details'} ↓</b>
+        </a>
       </div>
     </main>
   );

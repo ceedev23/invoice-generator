@@ -24,3 +24,10 @@ PROJECT_STATE.md, README.md, package.json, components/AppSwitcher.tsx, component
 
 ## Current chunk and total chunks
 3 of 3 for web implementation.
+
+## Interface redesign follow-up
+- Goal and progress — Web UI refresh, chunk 1 of 1. Shared navigation, home calculator, responsive layouts, weekday shortcut and mobile take-home link implemented.
+- Decisions — Keep calculator scenarios separate from stored shifts. Reuse the Ontario payroll model. Keep existing invoice templates and account flows.
+- Checks — Seven payroll tests passed. Browser checks covered 320, 375, 768 and 1280 px, including schedule creation and adjusting vacation pay.
+- Next — Verify the feature preview. Signed-in cloud sync and native Expo screens remain outside this UI change. Production and main remain untouched.
+- Changed files — PROJECT_STATE.md, app/agency/page.tsx, app/agency/style.css, app/globals.css, app/layout.tsx, components/AppSwitcher.tsx, components/invoice-app.tsx, components/landing-page.tsx, components/time-tracker-app.tsx, package.json and package-lock.json.

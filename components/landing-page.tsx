@@ -1,120 +1,148 @@
+'use client';
 import Link from 'next/link';
-import { Clock, FileText, Download, Palette, Cloud } from 'lucide-react';
-import { AuthButton } from '@/components/auth-button';
+import { useState } from 'react';
+import {
+  ArrowUpRight,
+  FileText,
+  Clock3,
+  Wallet,
+  ArrowRight,
+  Calculator,
+  Info,
+} from 'lucide-react';
+import { AppSwitcher } from './AppSwitcher';
+import { payroll } from '@/lib/agency';
 
-const features = [
+const tools = [
   {
+    url: '/invoice',
     icon: FileText,
-    title: 'Invoice Editor',
-    description: 'Build polished invoices with live editing, custom branding, and PDF export.',
+    title: 'Invoices',
+    description: 'Edit a draft, add your logo and download a PDF.',
+    action: 'Open invoice editor',
   },
   {
-    icon: Clock,
-    title: 'Time Tracking',
-    description: 'Log billable hours and generate invoices from your tracked time.',
+    url: '/tracker',
+    icon: Clock3,
+    title: 'Time tracker',
+    description: 'Log billable hours and turn client work into invoices.',
+    action: 'Log hours',
   },
   {
-    icon: Cloud,
-    title: 'Cloud Sync',
-    description: 'Optionally save drafts and sync across devices.',
+    url: '/agency',
+    icon: Wallet,
+    title: 'Agency pay',
+    description: 'Track shifts, overtime and deductions for the week.',
+    action: 'Estimate agency pay',
   },
-] as const;
-
+];
+const cad = new Intl.NumberFormat('en-CA', {
+  style: 'currency',
+  currency: 'CAD',
+});
 export function LandingPage() {
+  const [rate, setRate] = useState('21');
+  const [hours, setHours] = useState(40);
+  const valid = +rate > 0 && +rate <= 10000;
+  const gross =
+    Math.round(+rate * (hours + Math.max(0, hours - 44) * 0.5) * 100) / 100;
+  const withheld = Object.values(payroll(gross, 0)).reduce((a, b) => a + b, 0);
+  const display = (v: number) => (valid ? cad.format(v) : '—');
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex flex-col">
-      <header className="border-b border-gray-100 bg-white/80 backdrop-blur-sm sticky top-0 z-10">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5 min-w-0">
-            <div className="h-8 w-8 rounded-lg bg-blue-600 flex items-center justify-center font-extrabold text-white shadow-sm shadow-blue-200 shrink-0">
-              <span className="italic text-sm">iG</span>
-            </div>
-            <span className="font-bold text-slate-800 text-sm truncate">Invoice Generator</span>
-          </Link>
-
-          <nav className="hidden sm:flex items-center gap-6 text-sm font-medium text-gray-600">
-            <Link href="/invoice" className="hover:text-gray-900 transition-colors">
-              Invoices
+    <>
+      <AppSwitcher />
+      <main className="desk">
+        <h1>Your workspace</h1>
+        <p>What would you like to do today?</p>
+        <div className="choices">
+          {tools.map(({ url, icon: Icon, title, description, action }) => (
+            <Link href={url} key={url}>
+              <div className="flex justify-between items-center">
+                <span className="toolmark">
+                  <Icon size={26} />
+                </span>
+                <ArrowUpRight className="corner" size={21} />
+              </div>
+              <h2>{title}</h2>
+              <p>{description}</p>
+              <strong>
+                {action}
+                <ArrowRight size={16} />
+              </strong>
             </Link>
-            <Link href="/tracker" className="hover:text-gray-900 transition-colors">
-              Time Tracker
-            </Link>
-            <Link href="/agency" className="hover:text-gray-900 transition-colors">Agency pay</Link>
-          </nav>
-
-          <AuthButton />
+          ))}
         </div>
-      </header>
-
-      <main className="flex-1">
-        <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-16 pb-20 sm:pt-24 sm:pb-28 text-center">
-          <p className="text-xs font-semibold uppercase tracking-wider text-blue-600 mb-4">
-            Invoices &amp; time tracking
-          </p>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-slate-900 tracking-tight max-w-2xl mx-auto leading-tight">
-            Create invoices and track billable hours in one place
-          </h1>
-          <p className="mt-4 text-base sm:text-lg text-gray-500 max-w-xl mx-auto leading-relaxed">
-            Create client invoices, log billable time or estimate your weekly take-home pay as an agency employee.
-          </p>
-
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link
-              href="/invoice"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-200 hover:bg-blue-700 transition-colors"
-            >
-              <FileText className="h-4 w-4" />
-              Create Invoice
-            </Link>
-            <Link
-              href="/tracker"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white text-gray-700 text-sm font-semibold border border-gray-200 hover:bg-gray-50 transition-colors"
-            >
-              <Clock className="h-4 w-4" />
-              Track Time
-            </Link>
-            <Link href="/agency" className="w-full sm:w-auto inline-flex justify-center px-6 py-3 rounded-xl bg-white text-gray-700 text-sm font-semibold border border-gray-200 hover:bg-gray-50">Estimate agency pay</Link>
-          </div>
-        </section>
-
-        <section className="border-t border-gray-100 bg-white">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
-            <div className="grid sm:grid-cols-3 gap-6">
-              {features.map(({ icon: Icon, title, description }) => (
-                <div
-                  key={title}
-                  className="rounded-xl border border-gray-100 bg-[#f8fafc] p-6 text-left"
-                >
-                  <div className="h-9 w-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
-                    <Icon className="h-4.5 w-4.5" />
-                  </div>
-                  <h2 className="text-sm font-bold text-slate-800 mb-2">{title}</h2>
-                  <p className="text-sm text-gray-500 leading-relaxed">{description}</p>
-                </div>
-              ))}
+        <section className="quick">
+          <div className="landscape">
+            <h2>
+              <Calculator size={19} />
+              Weekly pay calculator
+            </h2>
+            <p>Estimated take-home pay</p>
+            <output aria-live="polite">{display(gross - withheld)}</output>
+            <span>CAD · Ontario · 2026</span>
+            <div aria-hidden="true" className="sun" />
+            <div aria-hidden="true" className="hills">
+              <i />
+              <i />
+              <i />
+              <i />
             </div>
-
-            <div className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-xs text-gray-400">
-              <span className="inline-flex items-center gap-1.5">
-                <Palette className="h-3.5 w-3.5" />
-                Custom branding
+          </div>
+          <div className="controls">
+            <label>
+              Hourly rate{' '}
+              <span className="rate">
+                $
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  max="10000"
+                  value={rate}
+                  onChange={(e) => setRate(e.target.value)}
+                  aria-label="Hourly rate in dollars"
+                />
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Download className="h-3.5 w-3.5" />
-                PDF export
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5" />
-                Weekly summaries
-              </span>
+            </label>
+            {!valid && (
+              <p role="alert">Enter a rate above $0 and up to $10,000.</p>
+            )}
+            <label htmlFor="hours">
+              Hours this week <b>{hours} h</b>
+            </label>
+            <input
+              id="hours"
+              type="range"
+              min="0"
+              max="80"
+              step=".5"
+              value={hours}
+              onChange={(e) => setHours(+e.target.value)}
+              style={{
+                background:
+                  'linear-gradient(to right,#2559eb ' +
+                  hours * 1.25 +
+                  '%,#e7ecf5 0)',
+              }}
+            />
+            <div className="figures">
+              <div>
+                Gross pay<b>{display(gross)}</b>
+              </div>
+              <div>
+                Estimated deductions<b>{display(withheld)}</b>
+              </div>
             </div>
           </div>
         </section>
+        <p className="footnote">
+          <Info size={16} />
+          Try different rates and hours here without changing your timesheet.
+          Includes 1.5× pay after 44 hours and standard payroll deductions
+          averaged over 52 weeks.
+        </p>
       </main>
-
-      <footer className="border-t border-gray-100 py-6 text-center text-xs text-gray-400">
-        Invoice Generator &amp; Time Tracker
-      </footer>
-    </div>
+    </>
   );
 }
