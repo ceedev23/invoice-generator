@@ -52,3 +52,13 @@ PROJECT_STATE.md, README.md, package.json, components/AppSwitcher.tsx, component
 - Decision: Reuse the existing balance so payments are deducted once.
 - Open questions: Which deployment and test backend should be used? Live cloud and phone checks pending.
 - Files changed: components/invoice-app.tsx, lib/payment-status.ts, tests/payment-status.test.mjs, PROJECT_STATE.md.
+
+## Small-business invoicing — chunk 1 of 4, updated
+- Goal: Web invoicing and payment tracking for small businesses.
+- Completed: Issued-only dashboard by currency, filters, customer and service reuse, invoice copies, quote conversion, dated deposits and partial payments. Production build passed. Local /invoice returned HTTP 200. All 37 Node tests passed.
+- In progress: Browser, physical phone and two-account Supabase verification. Local Chromium launcher lacks its executable.
+- Next: Verify interactions and sync, then customer approvals, recurring invoices, reminders and receipts.
+- Constraints: No bank links, main changes or production release. Older local records require resaving for service reuse and confirmation for issued status.
+- Decisions: Separate different rates within one currency. Exclude other currencies, drafts and quotes from relevant totals.
+- Open questions: Which test backend and preview deployment should be used?
+- Files changed: components/InvoiceHistory.tsx, components/invoice-app.tsx, lib/types.ts, lib/receivables.ts, lib/copy-document.ts, lib/payments.ts, lib/supabase/invoices.ts, tests/receivables.test.mjs, PROJECT_STATE.md.
