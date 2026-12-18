@@ -36,6 +36,7 @@ export interface InvoiceLabels {
 }
 
 export interface Invoice {
+  payments?: { date: string; cents: number }[];
   issued?: boolean;
   id: string;
   title: string; // The selected document template type
@@ -77,6 +78,7 @@ export interface Invoice {
 }
 
 export interface SavedInvoiceListItem {
+  services?: InvoiceItem[];
   issued?: boolean;
   balanceDue?: number;
   dueDate?: string;
