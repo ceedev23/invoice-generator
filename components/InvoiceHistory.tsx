@@ -1,4 +1,5 @@
 import React from 'react';
+import { receivables } from '@/lib/receivables';
 import { Invoice, SavedInvoiceListItem } from '@/lib/types';
 import { calculateInvoice } from '@/lib/utils';
 import { History, Save, Trash2, Calendar, User, ArrowUpRight, FilePlus } from 'lucide-react';
@@ -6,6 +7,9 @@ import { History, Save, Trash2, Calendar, User, ArrowUpRight, FilePlus } from 'l
 interface InvoiceHistoryProps {
   currentInvoice: Invoice;
   onLoadInvoice: (id: string) => void;
+  onCopy: () => void;
+  onEdit: (fields: Partial<Invoice>) => void;
+  onIssuedChange: (issued: boolean) => void;
   onSaveInvoice: () => void;
   onNewInvoice?: () => void;
   savedList: SavedInvoiceListItem[];
@@ -15,23 +19,63 @@ interface InvoiceHistoryProps {
 export function InvoiceHistory({
   currentInvoice,
   onLoadInvoice,
+  onCopy, onEdit, onIssuedChange,
   onSaveInvoice,
   onNewInvoice,
   savedList,
   onDeleteInvoice,
 }: InvoiceHistoryProps) {
+  const { groups, statuses } = receivables(savedList);
+  const [query, setQuery] = React.useState('');
+  const [filter, setFilter] = React.useState('All');
+  const visible = savedList.filter(row => {
+    const status = statuses.get(row.id);
+    return (row.to + ' ' + row.number).toLowerCase().includes(query.trim().toLowerCase()) &&
+      (filter === 'All' || (filter === 'Open' ? !!status && Number(row.balanceDue) > 0 :
+      filter === 'Paid' ? status === 'Paid' || status === 'Overpaid' : status?.startsWith('Overdue')));
+  });
   const currentCalculations = calculateInvoice(currentInvoice);
 
   return (
     <div className="space-y-6">
-      {/* Quick Save Current Draft */}
+      <section className="rounded-2xl bg-slate-900 p-4 text-white space-y-3">
+        <h2 className="text-sm font-semibold">Issued invoices</h2>
+        {groups.size === 0 && <p className="text-xs text-slate-300">Mark an invoice as issued and save it to start tracking balances. Older documents need confirmation.</p>}
+        {Array.from(groups).map(([code, group]) => (
+          <div key={code} className="space-y-1 break-words">
+            <p className="text-xs text-slate-300">{code} · {group.open} open · {group.paid} paid</p>
+            <p className="text-xl font-semibold">{(group.outstanding / 100).toFixed(2)} outstanding</p>
+            <p className="text-xs text-amber-200">Includes {(group.overdue / 100).toFixed(2)} overdue</p>
+          </div>
+        ))}
+      </section>
+      {/^invoice$/i.test(currentInvoice.title.trim()) && (
+        <label className="flex gap-2 items-center text-sm text-slate-700">
+          <input type="checkbox" checked={!!currentInvoice.issued} onChange={e => onIssuedChange(e.target.checked)} />
+          Mark as issued on save
+        </label>
+      )}
+      <div className="space-y-2">
+        {['QUOTE','INVOICE'].includes(currentInvoice.title) && (
+          <button type="button" className="w-full rounded-lg bg-blue-700 text-white p-3 text-sm font-semibold" onClick={onCopy}>
+            {currentInvoice.title === 'QUOTE' ? 'Create invoice from quote' : 'Duplicate as new invoice'}
+          </button>
+        )}
+        <select aria-label="Reuse customer" value="" className="w-full min-w-0 rounded-lg bg-white border p-2 text-sm" onChange={e => {
+          if (e.target.value) onEdit({ to: e.target.value, shipTo: '' });
+        }}>
+          <option value="">Reuse a saved customer</option>
+          {Array.from(new Set(savedList.map(row => row.to).filter(name => name && name !== 'No Client Name'))).map(name =>
+            <option key={name} value={name}>{name.split('\n').join(' · ')}</option>)}
+        </select>
+      </div>
       <div id="history-save-section" className="p-4 bg-white rounded-xl border border-gray-100 shadow-xs space-y-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
           <Save className="h-4 w-4 text-emerald-500" />
           <span>Save Current Invoice</span>
         </div>
         <p className="text-xs text-gray-400 leading-normal">
-          Save this document as a template or draft in your browser&apos;s local storage. This lets you reload or edit it later.
+          Save changes to update history. Only issued invoices count toward outstanding balances.
         </p>
         <button
           onClick={onSaveInvoice}
@@ -59,13 +103,17 @@ export function InvoiceHistory({
           <span>Recent Documents ({savedList.length})</span>
         </div>
 
-        {savedList.length === 0 ? (
+        <input type="search" aria-label="Search customers or invoice numbers" placeholder="Customer or invoice number" value={query} onChange={e => setQuery(e.target.value)} className="w-full rounded-lg border p-2 text-sm" />
+        <div className="flex flex-wrap gap-1">
+          {['All','Open','Overdue','Paid'].map(name => <button type="button" key={name} aria-pressed={filter === name} onClick={() => setFilter(name)} className="rounded-lg px-2 py-2 text-xs bg-slate-100 text-slate-700 aria-pressed:bg-blue-700 aria-pressed:text-white">{name}</button>)}
+        </div>
+        {visible.length === 0 ? (
           <div className="py-6 px-4 text-center rounded-lg border border-dashed border-gray-100 bg-gray-50/50">
-            <p className="text-xs text-gray-400 italic">No saved invoices found in your browser history.</p>
+            <p className="text-xs text-gray-400 italic">No matching documents.</p>
           </div>
         ) : (
           <div className="space-y-2.5 max-h-[50vh] sm:max-h-[300px] overflow-y-auto pr-1">
-            {savedList.map((item) => {
+            {visible.map((item) => {
               // Extract a clean short name from the billing destination
               const clientLine = item.to.split('\n')[0] || 'Unknown Client';
               const cleanClient = clientLine.length > 22 ? clientLine.substring(0, 22) + '...' : clientLine;
@@ -79,6 +127,7 @@ export function InvoiceHistory({
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-bold text-gray-700 truncate block">
                         #{item.number || 'Unnamed'}
+                        {statuses.has(item.id) && <span className="block text-xs font-medium text-blue-700">{statuses.get(item.id)} · {item.currencyCode} {item.balanceDue?.toFixed(2)} balance</span>}
                       </span>
                       <span className="text-[10px] text-gray-400 font-medium">
                         {item.currencySymbol}
