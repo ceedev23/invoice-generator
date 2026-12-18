@@ -34,9 +34,31 @@ import { InvoiceHistory } from '../components/InvoiceHistory.tsx';
 test('history renders a customer, balance, and quote conversion control', () => {
  const html = renderToStaticMarkup(React.createElement(InvoiceHistory, {
   currentInvoice:{...createBlankInvoice(),title:'QUOTE'},
-  savedList:[{...row,number:'100',to:'Acme',currencySymbol:'$',date:'2026-01-01',updatedAt:'2026-01-02'}]
+  savedList:[{...row,services:[{name:'Window washing',rate:54}],number:'100',to:'Acme',currencySymbol:'$',date:'2026-01-01',updatedAt:'2026-01-02'}]
  }));
  assert.match(html,/60.32 outstanding/);
  assert.match(html,/Acme/);
+ assert.match(html,/Window washing/);
  assert.match(html,/Create invoice from quote/);
+});
+import { addPayment } from '../lib/payments.ts';
+test('deposits accumulate, retain prior paid amounts and never copy', () => {
+ const invoice = {...createBlankInvoice(), showTax:false, showAmountPaid:true, amountPaid:10,items:[{name:'Job',quantity:1,rate:100}]};
+ const updated = {...invoice,...addPayment(invoice,20.01,'2026-12-01')};
+ const paid = {...updated,...addPayment(updated,69.99,'2026-12-02')};
+ assert.equal(paid.amountPaid,100);
+ assert.equal(paid.payments.length,2);
+ assert.deepEqual(copyForBilling(paid,[]).payments,[]);
+ for (const amount of [0,-1,0.001,NaN,100]) assert.throws(()=>addPayment(updated,amount,'2026-12-03'));
+});
+test('service picker preserves distinct rates, deduplicates and filters currency', () => {
+ const service = { name:'Mowing', rate:45 };
+ const html = renderToStaticMarkup(React.createElement(InvoiceHistory, {
+   currentInvoice:{...createBlankInvoice(),currencyCode:'CAD'},
+   savedList:[{...row,number:'101',to:'A',currencySymbol:'$',services:[service,service,{...service,rate:55}]},
+     {...row,id:'other',number:'102',to:'B',currencySymbol:'$',currencyCode:'USD',services:[{...service,rate:95}]}]
+ }));
+ assert.equal(html.split('Mowing · CAD 45.00').length,2);
+ assert.match(html,/Mowing · CAD 55.00/);
+ assert.doesNotMatch(html,/Mowing · [A-Z]* 95\.00/);
 });
