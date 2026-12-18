@@ -12,6 +12,7 @@ function rowToListItem(row: {
   total: number;
   currency_symbol: string;
   updated_at: string;
+  services?: unknown;
   issued?: unknown;
   title?: unknown;
   due?: unknown;
@@ -25,6 +26,7 @@ function rowToListItem(row: {
     to: row.client_name ?? 'No Client Name',
     date: row.invoice_date ?? 'No Date',
     total: Number(row.total),
+    services: Array.isArray(row.services) ? row.services : [],
     issued: row.issued === true && String(row.title).trim().toUpperCase() === 'INVOICE',
     dueDate: String(row.due ?? ''),
     currencyCode: String(row.code ?? ''),
@@ -73,7 +75,7 @@ export async function fetchSavedList(userId: string): Promise<SavedInvoiceListIt
   const supabase = getSupabase();
   const { data, error } = await supabase
     .from('invoices')
-    .select('id, number, client_name, invoice_date, total, currency_symbol, updated_at, issued:data->issued, title:data->title, due:data->dueDate, code:data->currencyCode, paid:data->amountPaid, show_paid:data->showAmountPaid')
+    .select('id, number, client_name, invoice_date, total, currency_symbol, updated_at, services:data->items, issued:data->issued, title:data->title, due:data->dueDate, code:data->currencyCode, paid:data->amountPaid, show_paid:data->showAmountPaid')
     .eq('user_id', userId)
     .eq('is_draft', false)
     .order('updated_at', { ascending: false });
