@@ -1,7 +1,8 @@
 import React from 'react';
 import { receivables } from '@/lib/receivables';
 import { Invoice, SavedInvoiceListItem } from '@/lib/types';
-import { calculateInvoice } from '@/lib/utils';
+import { addPayment } from '@/lib/payments';
+import { getTodayDateString, calculateInvoice } from '@/lib/utils';
 import { History, Save, Trash2, Calendar, User, ArrowUpRight, FilePlus } from 'lucide-react';
 
 interface InvoiceHistoryProps {
@@ -35,6 +36,14 @@ export function InvoiceHistory({
       filter === 'Paid' ? status === 'Paid' || status === 'Overpaid' : status?.startsWith('Overdue')));
   });
   const currentCalculations = calculateInvoice(currentInvoice);
+  const catalog = savedList.filter(row => row.currencyCode === currentInvoice.currencyCode)
+    .flatMap(row => row.services ?? [])
+    .filter(item => item?.name?.trim() && Number.isFinite(item.rate));
+  const services = Array.from(new Map(catalog.map(item => [
+    JSON.stringify([item.name,item.rate,!!item.amountOnly]),item
+  ])).values());
+  const payments = currentInvoice.payments ?? [];
+  const opening = Math.round(currentInvoice.amountPaid * 100) - payments.reduce((sum,p) => sum+p.cents,0);
 
   return (
     <div className="space-y-6">
@@ -68,7 +77,51 @@ export function InvoiceHistory({
           {Array.from(new Set(savedList.map(row => row.to).filter(name => name && name !== 'No Client Name'))).map(name =>
             <option key={name} value={name}>{name.split('\n').join(' · ')}</option>)}
         </select>
+        {services.length > 0 && (
+          <select aria-label="Reuse service" value="" className="w-full min-w-0 rounded-lg bg-white border p-2 text-sm" onChange={e => {
+            if (!e.target.value) return;
+            const service = services[Number(e.target.value)];
+            const existing = currentInvoice.items.length === 1 && !currentInvoice.items[0].name && !currentInvoice.items[0].rate ? [] : currentInvoice.items;
+            onEdit({ items: [...existing,{...service,id:crypto.randomUUID(),quantity:1}] });
+          }}>
+            <option value="">Add a saved service</option>
+            {services.map((item,index) => <option key={index} value={index}>{item.name} · {currentInvoice.currencyCode} {item.rate.toFixed(2)}</option>)}
+          </select>
+        )}
       </div>
+      {currentInvoice.title === 'INVOICE' && currentInvoice.issued && (
+        <section className="space-y-2 rounded-xl border bg-white p-3 text-sm">
+          <h3 className="font-semibold">Payments · {currentInvoice.currencyCode}</h3>
+          {opening > 0 && currentInvoice.showAmountPaid && <p>Prior amount paid: {(opening/100).toFixed(2)}</p>}
+          {payments.map((entry,i) => (
+            <div key={i} className="flex justify-between gap-1">
+              <span>{entry.date} · {(entry.cents/100).toFixed(2)}</span>
+              <button type="button" className="text-red-700" onClick={() => {
+                if (window.confirm('Remove this payment from the invoice?')) onEdit({
+                  payments: payments.filter((_,index) => index !== i),
+                  amountPaid: (Math.round(currentInvoice.amountPaid*100)-entry.cents)/100
+                });
+              }}>Remove</button>
+            </div>
+          ))}
+          {currentCalculations.balanceDue > 0 && (
+            <form key={currentInvoice.id} className="grid gap-2" onSubmit={event => {
+              event.preventDefault();
+              const data = new FormData(event.currentTarget);
+              try {
+                onEdit(addPayment(currentInvoice,Number(data.get('amount')),String(data.get('date'))));
+                event.currentTarget.reset();
+              } catch (error) { window.alert((error as Error).message); }
+            }}>
+              <input aria-label="Payment date" name="date" type="date" required defaultValue={getTodayDateString()} className="min-w-0 rounded border p-2" />
+              <input aria-label="Payment amount" name="amount" type="number" min="0.01" max={currentCalculations.balanceDue} step="0.01" required placeholder="Deposit or payment" className="min-w-0 rounded border p-2" />
+              <button type="submit" className="rounded-lg bg-blue-700 p-2 text-white">Add payment</button>
+            </form>
+          )}
+          <p>Balance: {currentCalculations.balanceDue.toFixed(2)}</p>
+          <p className="text-xs">Save invoice below to update history. Remove dated payments before changing currency or document type.</p>
+        </section>
+      )}
       <div id="history-save-section" className="p-4 bg-white rounded-xl border border-gray-100 shadow-xs space-y-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
           <Save className="h-4 w-4 text-emerald-500" />
