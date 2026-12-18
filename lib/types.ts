@@ -36,6 +36,7 @@ export interface InvoiceLabels {
 }
 
 export interface Invoice {
+  issued?: boolean;
   id: string;
   title: string; // The selected document template type
   number: string;
@@ -76,6 +77,10 @@ export interface Invoice {
 }
 
 export interface SavedInvoiceListItem {
+  issued?: boolean;
+  balanceDue?: number;
+  dueDate?: string;
+  currencyCode?: string;
   id: string;
   number: string;
   to: string;
