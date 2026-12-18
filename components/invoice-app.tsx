@@ -255,6 +255,12 @@ export function InvoiceApp() {
   const handleInvoiceChange = (fields: Partial<Invoice>) => {
     setInvoice((prev) => {
       if (!prev) return prev;
+      if (prev.payments?.length && !fields.payments &&
+        (fields.amountPaid !== undefined || fields.showAmountPaid === false ||
+         (fields.currencyCode && fields.currencyCode !== prev.currencyCode) ||
+         (fields.title && fields.title !== prev.title))) {
+        return prev;
+      }
       const next = { ...prev, ...fields };
       if (fields.title && fields.title !== prev.title) next.issued = false;
       if (fields.date !== undefined && fields.date !== prev.date && prev.number === generateInvoiceNumber(prev.date)) {
@@ -335,6 +341,7 @@ export function InvoiceApp() {
       date: invoiceToSave.date || 'No Date',
       total: calculations.total,
       issued: invoiceToSave.issued === true && /^invoice$/i.test(invoiceToSave.title.trim()),
+      services: invoiceToSave.items.filter(item => item.name.trim()),
       balanceDue: calculations.balanceDue,
       dueDate: invoiceToSave.dueDate,
       currencyCode: invoiceToSave.currencyCode,
