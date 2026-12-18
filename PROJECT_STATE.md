@@ -42,3 +42,13 @@ PROJECT_STATE.md, README.md, package.json, components/AppSwitcher.tsx, component
 - Open questions — Unknown whether any historical logs need manual corrections.
 - Files changed — QA.md, PROJECT_STATE.md, package manifests and lockfiles, tests/billing.test.mjs, agency page, invoice, tracker and auth components, time and billing helpers, PDF modules, profile reconciliation, Expo invoice context and templates, Supabase check scripts.
 - Current chunk and total chunks — 1 of 1 for this review.
+
+## Small-business invoicing — chunk 1 of 4 in progress
+- Goal: Launch a phone-friendly invoice workflow for small businesses.
+- Completed: Editor balance status logic. Eight isolated Node checks passed.
+- In progress: Receivables dashboard and core invoicing.
+- Next: Verify editor build and UI, then customers, services, estimates, duplicates and deposit history. Later approvals, reminders, receipts, recurrence, QA and beta.
+- Constraints: Feature branch only, no bank connections. Agency tools remain separate.
+- Decision: Reuse the existing balance so payments are deducted once.
+- Open questions: Which deployment and test backend should be used? Live cloud and phone checks pending.
+- Files changed: components/invoice-app.tsx, lib/payment-status.ts, tests/payment-status.test.mjs, PROJECT_STATE.md.
