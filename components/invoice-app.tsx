@@ -1,5 +1,6 @@
 'use client';
 
+import { paymentStatus } from '@/lib/payment-status';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Invoice, SavedInvoiceListItem } from '@/lib/types';
@@ -246,6 +247,9 @@ export function InvoiceApp() {
   }
 
   const currentCalculations = calculateInvoice(invoice);
+  const statusLabel = /^invoice$/i.test((invoice.title || 'Invoice').trim())
+    ? paymentStatus(currentCalculations.total, currentCalculations.balanceDue, invoice.dueDate)
+    : '';
 
   const handleInvoiceChange = (fields: Partial<Invoice>) => {
     setInvoice((prev) => {
@@ -506,7 +510,7 @@ export function InvoiceApp() {
           <p>Select any field to edit</p>
         </div>
         <div>
-          <p>Balance due</p>
+          <p>{statusLabel ? statusLabel + ' · ' : ''}Balance due</p>
           <strong>{formatCurrency(currentCalculations.balanceDue, invoice.currencySymbol, invoice.currencyCode)}</strong>
         </div>
       </div>
