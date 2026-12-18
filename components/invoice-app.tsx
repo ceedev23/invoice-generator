@@ -1,5 +1,6 @@
 'use client';
 
+import { copyForBilling } from '@/lib/copy-document';
 import { paymentStatus } from '@/lib/payment-status';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -255,11 +256,22 @@ export function InvoiceApp() {
     setInvoice((prev) => {
       if (!prev) return prev;
       const next = { ...prev, ...fields };
+      if (fields.title && fields.title !== prev.title) next.issued = false;
       if (fields.date !== undefined && fields.date !== prev.date && prev.number === generateInvoiceNumber(prev.date)) {
         next.number = generateInvoiceNumber(fields.date);
       }
       return next;
     });
+  };
+
+  const handleCopy = () => {
+    if (!invoice || !window.confirm('Create a new invoice with fresh dates and no payments? Save the current version first if you want to keep it.')) return;
+    const copy = copyForBilling(invoice, savedList);
+    if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
+    writeLocalDraft(copy);
+    setInvoice(copy);
+    setMobileScreen('invoice');
+    setActiveTab('settings');
   };
 
   const handleReset = () => {
@@ -322,6 +334,10 @@ export function InvoiceApp() {
       to: invoiceToSave.to || 'No Client Name',
       date: invoiceToSave.date || 'No Date',
       total: calculations.total,
+      issued: invoiceToSave.issued === true && /^invoice$/i.test(invoiceToSave.title.trim()),
+      balanceDue: calculations.balanceDue,
+      dueDate: invoiceToSave.dueDate,
+      currencyCode: invoiceToSave.currencyCode,
       currencySymbol: invoiceToSave.currencySymbol,
       updatedAt: new Date().toISOString(),
     };
@@ -544,7 +560,7 @@ export function InvoiceApp() {
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
               <h2 className="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
                 <History className="h-4 w-4 text-blue-500" />
-                Drafts ({savedList.length})
+                History ({savedList.length})
               </h2>
               <InvoiceHistory
                 currentInvoice={invoice}
@@ -552,7 +568,7 @@ export function InvoiceApp() {
                   handleLoadInvoice(id);
                   setMobileScreen('invoice');
                 }}
-                onSaveInvoice={handleSaveInvoice}
+                onCopy={handleCopy} onEdit={handleInvoiceChange} onIssuedChange={(issued) => handleInvoiceChange({ issued })} onSaveInvoice={handleSaveInvoice}
                 onNewInvoice={() => handleNewBlankInvoice(true)}
                 savedList={savedList}
                 onDeleteInvoice={handleDeleteInvoice}
@@ -626,7 +642,7 @@ export function InvoiceApp() {
                     <InvoiceHistory
                       currentInvoice={invoice}
                       onLoadInvoice={handleLoadInvoice}
-                      onSaveInvoice={handleSaveInvoice}
+                      onCopy={handleCopy} onEdit={handleInvoiceChange} onIssuedChange={(issued) => handleInvoiceChange({ issued })} onSaveInvoice={handleSaveInvoice}
                       onNewInvoice={() => handleNewBlankInvoice(true)}
                       savedList={savedList}
                       onDeleteInvoice={handleDeleteInvoice}
